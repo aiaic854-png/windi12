@@ -24,7 +24,8 @@ mkdir -p $root/tests
 for t in tests/*.c; do [ ! -e "$t" ] || gcc -static -O1 -Wall -pthread -o "$root/tests/$(basename "$t" .c)" "$t" -lm; done
 for t in tests/*.sh; do [ ! -e "$t" ] || install -m755 "$t" $root/tests/; done
 # rights and owners that the archive tool can't see in a tree built by an ordinary user
-{ echo "etc/shadow 640 0 0"; echo "root 700 0 0"; echo "tmp 1777 0 0"; echo "var/tmp 1777 0 0"
-  for f in $(cd $root && find usr/bin usr/sbin -perm -4000 -type f); do echo "$f 4755 0 0"; done
+# (which also loses the marks of programs that run as root for everybody)
+{ echo "etc/shadow 640 0 42"; echo "root 700 0 0"; echo "tmp 1777 0 0"; echo "var/tmp 1777 0 0"; echo "usr/sbin/unix_chkpwd 2755 0 42"
+  for f in su passwd mount umount; do echo "usr/bin/$f 4755 0 0"; done
 } > build/root.spec
 python3 tools/mkinitrd.py $root build/initrd.img build/root.spec

@@ -4,3 +4,4 @@ disk:x:6:
 utmp:x:43:
 users:x:100:
 nogroup:x:65534:
+shadow:x:42:

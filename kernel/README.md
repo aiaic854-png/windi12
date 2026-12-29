@@ -36,7 +36,7 @@ The programs come from a finished Windi 12. The published ISO is enough:
 
 ## Test it
 
-    python3 tools/test.py                 # everything, about 5 minutes
+    python3 tools/test.py                 # everything, about 6 minutes
     python3 tools/test.py --list
     python3 tools/test.py sata hard-4cpu  # some of it
 

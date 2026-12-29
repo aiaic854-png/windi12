@@ -1,6 +1,6 @@
 # How it works
 
-About 20,000 lines of C and assembler, plus 1,400 for the boot loader. No code was copied from
+About 21,000 lines of C and assembler, plus 1,400 for the boot loader. No code was copied from
 other kernels. Formats and interfaces that others defined are used on purpose, because they
 are what makes existing programs and disks work: the system calls of Linux on x86-64, ELF,
 ext2 and ext3, GPT, and the interfaces of the hardware.
