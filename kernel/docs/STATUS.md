@@ -1,8 +1,9 @@
 # What works, and what doesn't
 
 Version 0.1. It's an experimental system for developers: text only, no network. Everything
-here was tested in QEMU and **nothing on a real computer**. Don't install it on a computer
-with files you need.
+here was tested in QEMU, on emulated Intel-like processors and on a real AMD processor of a
+build server (KVM), but **nothing on a real computer** with real disks, screens and
+keyboards. Don't install it on a computer with files you need.
 
 ## Works, with a test
 
@@ -12,13 +13,14 @@ with files you need.
 | Memory, processes, threads, signals, timers, pipes, sockets, terminals, files, locks: 35 groups of checks, which give the same results on Linux | `tests/basic.c`, part of nearly every test |
 | Windi's own programs do their work: shell, tar, awk, find, ps, top, nano, disk tools, user accounts ... | `programs` |
 | SATA, NVMe, virtio, IDE and USB disks | `sata` `nvme-1k` `virtio-ext2` `ide` `ide-safe` `usb`, each followed by `e2fsck` on another system |
+| A plain old processor with 256 MB of memory, 8 processors with 6 GB, disks with sectors of 4 KB | `old-processor` `large` `sectors-4k` |
 | Heavy load, meaningless system calls from an ordinary user, no memory left | `hard-4cpu` `hard-2cpu` |
 | Damaged file systems and damaged program files | `damage` |
-| Installing, starting from the disk, sign-in with a password, rights | `install-bios` `install-uefi` |
+| Installing, starting from the disk, sign-in with a password, rights, restarting, switching off | `install-bios` `install-uefi` `by-hand` |
 | Power cuts while files are written: no damage, nothing lost that was reported as safe | `power-sata` `power-nvme-1k` (`tools/powercut.py`) |
 
 Tried by hand: keyboard and mouse on PS/2 and USB, also behind a hub; plugging in and pulling
-out a USB stick; the start menu with safe start and recovery; a fault inside the kernel; switching off and restarting.
+out a USB stick; the start menu with safe start and recovery; a fault inside the kernel.
 
 ## Doesn't work yet
 

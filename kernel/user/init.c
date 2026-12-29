@@ -18,7 +18,8 @@
 #include <time.h>
 #include <unistd.h>
 
-static volatile sig_atomic_t wanted;                      // what to do at the end: a reboot() command
+static sigset_t news;
+static int wanted;                      // what to do at the end: a reboot() command
 static char cmdline[1024];
 static char *const env[] = { "HOME=/root", "PATH=/usr/sbin:/usr/bin:/sbin:/bin", "TERM=linux", "LANG=C.UTF-8", NULL };
 
@@ -40,9 +41,16 @@ static int option(const char *word)
 	return 0;
 }
 
-static void on_signal(int sig)
+static void nothing(int sig) { (void)sig; }
+
+// Sleeps until a program has ended or somebody wants to switch off, but not longer than "ms".
+// All these signals are blocked otherwise, so none can come at the wrong moment and get lost.
+static void wait_for_news(int ms)
 {
-	wanted = sig == SIGUSR2 || sig == SIGTERM ? RB_POWER_OFF : sig == SIGUSR1 ? RB_HALT_SYSTEM : RB_AUTOBOOT;
+	struct timespec t = { ms / 1000, ms % 1000 * 1000000l };
+	int sig = sigtimedwait(&news, NULL, &t);
+	if (sig > 0 && sig != SIGCHLD)
+		wanted = sig == SIGUSR2 || sig == SIGTERM ? RB_POWER_OFF : sig == SIGUSR1 ? RB_HALT_SYSTEM : RB_AUTOBOOT;
 }
 
 static pid_t start(char *const argv[], const char *tty)
@@ -116,7 +124,6 @@ static void check_root(void)
 
 static void shut_down(int how)
 {
-	signal(SIGINT, SIG_IGN);
 	say("\nEnding all programs\n");
 	kill(-1, SIGCONT);
 	kill(-1, SIGTERM);
@@ -165,10 +172,13 @@ int main(int argc, char **argv)
 	if (getpid() != 1)
 		return ask_init(argc > 1 ? argv[1] : me);
 	umask(022);
-	signal(SIGINT, on_signal);                        // also Ctrl+Alt+Del
-	signal(SIGTERM, on_signal);
-	signal(SIGUSR1, on_signal);
-	signal(SIGUSR2, on_signal);
+	int sigs[] = { SIGCHLD, SIGINT, SIGTERM, SIGUSR1, SIGUSR2 };      // SIGINT is also Ctrl+Alt+Del
+	sigemptyset(&news);
+	for (int i = 0; i < 5; i++) {
+		signal(sigs[i], nothing);                 // so that nothing is thrown away
+		sigaddset(&news, sigs[i]);
+	}
+	sigprocmask(SIG_BLOCK, &news, NULL);
 	setsid();
 	mount("proc", "/proc", "proc", MS_NOSUID | MS_NOEXEC | MS_NODEV, NULL);
 	int fd = open("/proc/cmdline", O_RDONLY);
@@ -197,8 +207,11 @@ int main(int argc, char **argv)
 		char *a[] = { "/usr/bin/bash", cmd, NULL };
 		pid_t p = start(a, "/dev/console"), q;
 		int st = 0;
-		while ((q = waitpid(-1, &st, 0)) != p && (q > 0 || errno == EINTR))
-			;
+		while (!wanted && (q = waitpid(-1, &st, WNOHANG)) != p && q >= 0)
+			if (!q)
+				wait_for_news(10000);
+		if (wanted)
+			shut_down(wanted);
 		say("init: %s ended with %d\n", cmd, WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st));
 		shut_down(RB_POWER_OFF);
 	}
@@ -212,15 +225,16 @@ int main(int argc, char **argv)
 			if (line[i].pid || access(line[i].tty, F_OK))
 				continue;
 			if (time(NULL) - line[i].since < 1)
-				sleep(1);                 // don't spin if it can't start
+				usleep(1000000);          // don't spin if it can't start
 			line[i].since = time(NULL);
 			line[i].pid = start(!installed ? sh : recovery ? rescue : login, line[i].tty);
 		}
-		int st;
-		pid_t p = waitpid(-1, &st, 0);
-		for (int i = 0; p > 0 && i < 2; i++)
-			if (line[i].pid == p)
-				line[i].pid = 0;
+		wait_for_news(60000);
+		pid_t p;
+		while ((p = waitpid(-1, NULL, WNOHANG)) > 0)
+			for (int i = 0; i < 2; i++)
+				if (line[i].pid == p)
+					line[i].pid = 0;
 	}
 	shut_down(wanted);
 	for (;;)
