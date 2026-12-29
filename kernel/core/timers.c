@@ -43,7 +43,7 @@ static i64 clock_now(int c, u64 *out)
 
 i64 sys_clock_gettime(int c, struct ts *u)
 {
-	u64 t;
+	u64 t = 0;
 	i64 e = clock_now(c, &t);
 	struct ts r = { t / NSEC, t % NSEC };
 	return e ? e : copy_to_user(u, &r, sizeof r);
@@ -51,7 +51,7 @@ i64 sys_clock_gettime(int c, struct ts *u)
 
 i64 sys_clock_getres(int c, struct ts *u)
 {
-	u64 t;
+	u64 t = 0;
 	i64 e = clock_now(c, &t);
 	struct ts r = { 0, 1 };
 	return e ? e : u ? copy_to_user(u, &r, sizeof r) : 0;

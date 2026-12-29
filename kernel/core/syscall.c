@@ -80,20 +80,12 @@ static i64 rwv(int fd, struct iovec *uv, int cnt, i64 pos, bool at, bool write)
 		done = -EFAULT;
 	if (!done && at && pos < 0)
 		done = -EINVAL;
-	// one write to a pipe or terminal must stay in one piece as far as possible
-	if (!done && write && cnt > 1 && (S_ISFIFO(f->inode->mode) || S_ISCHR(f->inode->mode))) {
+	if (!done && write && S_ISFIFO(f->inode->mode)) {     // small writes to a pipe are not torn apart
 		u64 total = 0;
 		for (int i = 0; i < cnt; i++)
-			total += v[i].len;
-		u8 *tmp = total <= PAGE_SIZE && total ? kmalloc(total) : NULL;
-		if (tmp) {
-			u64 k = 0;
-			int e = 0;
-			for (int i = 0; !e && i < cnt; k += v[i++].len)
-				e = copy_from_user(tmp + k, v[i].base, v[i].len);
-			(void)e;
-			kfree(tmp);
-		}
+			total += MIN(v[i].len, (u64)PAGE_SIZE + 1);
+		if (total <= PAGE_SIZE)
+			done = pipe_wait_room(f, total);
 	}
 	u64 p = pos;
 	for (int i = 0; done >= 0 && i < cnt; i++) {

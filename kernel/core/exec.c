@@ -51,11 +51,7 @@ static int read_headers(struct file *f, struct elf64 *eh, struct phdr **ph)
 	*ph = kmalloc(n);
 	if (!*ph)
 		return -ENOMEM;
-	if (kernel_read(f->inode, eh->phoff, *ph, n) != (ssize_t)n) {
-		kfree(*ph);
-		return -ENOEXEC;
-	}
-	return 0;
+	return kernel_read(f->inode, eh->phoff, *ph, n) == (ssize_t)n ? 0 : -ENOEXEC;     // the caller frees it
 }
 
 static int load_elf(struct mm *mm, struct file *f, struct elf64 *eh, struct phdr *ph, u64 bias, struct image *img)

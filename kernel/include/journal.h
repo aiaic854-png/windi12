@@ -19,6 +19,8 @@ struct journal {
 	void (*prepare)(struct super *sb);    // put inodes and counters into their blocks
 	bool (*low)(struct super *sb);        // few free blocks left
 	struct journal *next;
+	int busy;                             // jcommit is at work: don't take it away
+	u64 round;
 	u64 commits;
 };
 

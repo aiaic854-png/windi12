@@ -212,6 +212,7 @@ struct inode *tmpfs_anon(u64 size);                       // a file nobody can s
 struct file *anon_file(const char *name, const struct file_ops *ops, void *priv, u32 flags);
 extern const struct file_ops pipe_fops;
 int pipe_pair(int fds[2], u32 flags);
+int pipe_wait_room(struct file *f, size_t n);          // until n bytes fit in one piece
 int fifo_open(struct inode *ino, struct file *f);
 void pipe_free(struct inode *ino);
 void dev_register_char(u32 rdev, const char *name, u32 mode, const struct file_ops *ops);

@@ -305,12 +305,44 @@ static int write_commit(struct journal *j, u32 at)
 	return e;
 }
 
+// The changes are in their places, or they never will be. The inodes are only collected in
+// "keep": letting them go may delete files, and that is an operation of its own.
+static void forget_all(struct journal *j, struct list *keep)
+{
+	list_init(keep);
+	while (!list_empty(&j->entries))
+		drop(j, list_first(&j->entries, struct entry, node));
+	while (!list_empty(&j->held)) {
+		struct run *r = list_first(&j->held, struct run, node);
+		list_del(&r->node);
+		kfree(r);
+	}
+	j->nheld = 0;
+	while (!list_empty(&j->keep)) {
+		struct kept *k = list_first(&j->keep, struct kept, node);
+		list_del(&k->node);
+		list_add_tail(keep, &k->node);
+		k->ino->in_journal = false;
+	}
+}
+
+static void let_go(struct list *keep)
+{
+	while (!list_empty(keep)) {
+		struct kept *k = list_first(keep, struct kept, node);
+		list_del(&k->node);
+		inode_put(k->ino);
+		kfree(k);
+	}
+}
+
 // Afterwards everything that was done before the call is on the disk for good.
 int jcommit(struct journal *j)
 {
 	struct thread *t = current_thread();
 	struct kept *k;
 	ASSERT(!t->jdepth);
+	j->busy++;
 	wait_event(&gate, !committing);
 	committing = true;
 	wait_event(&gate, !handles);
@@ -318,6 +350,10 @@ int jcommit(struct journal *j)
 
 	// contents of files first: the structure must never point to blocks with old garbage
 	int err = 0, e;
+	if (j->sb->flags & MS_RDONLY) {                   // damage was found: better nothing than half of something
+		err = -EROFS;
+		goto forget;
+	}
 	list_for(k, &j->keep, node)
 		if (S_ISREG(k->ino->mode) || S_ISLNK(k->ino->mode)) {
 			e = mapping_sync(&k->ino->map, true);
@@ -347,30 +383,14 @@ int jcommit(struct journal *j)
 		}
 		j->commits++;
 	}
-	while (!list_empty(&j->entries))
-		drop(j, list_first(&j->entries, struct entry, node));
-	while (!list_empty(&j->held)) {
-		struct run *r = list_first(&j->held, struct run, node);
-		list_del(&r->node);
-		kfree(r);
-	}
-	j->nheld = 0;
-	struct list keep = LIST_INIT(keep);
-	while (!list_empty(&j->keep)) {
-		k = list_first(&j->keep, struct kept, node);
-		list_del(&k->node);
-		list_add_tail(&keep, &k->node);
-		k->ino->in_journal = false;
-	}
+forget:;
+	struct list keep;
+	forget_all(j, &keep);
 	t->jdepth = 0;
 	committing = false;
 	wake_all(&gate);
-	while (!list_empty(&keep)) {                      // this may delete files, which is an operation of its own
-		k = list_first(&keep, struct kept, node);
-		list_del(&k->node);
-		inode_put(k->ino);
-		kfree(k);
-	}
+	let_go(&keep);
+	j->busy--;
 	return err;
 }
 
@@ -482,11 +502,18 @@ int journal_replay(struct journal *j)
 static void every_5_seconds(void *arg)
 {
 	(void)arg;
-	for (;;) {
+	for (u64 round = 1;; round++) {
 		sleep_ms(5000);
-		for (struct journal *j = journals; j; j = j->next)
-			if (j->count || !list_empty(&j->keep) || j->sb->inodes_dirty)
+		struct journal *j = journals;
+		while (j) {                               // the list may be another one after each commit
+			if (j->round != round && (j->count || !list_empty(&j->keep) || (j->sb->inodes_dirty && !(j->sb->flags & MS_RDONLY)))) {
+				j->round = round;
 				jcommit(j);
+				j = journals;
+			} else {
+				j = j->next;
+			}
+		}
 	}
 }
 
@@ -529,4 +556,9 @@ void journal_close(struct journal *j)
 		p = &(*p)->next;
 	if (*p)
 		*p = j->next;
+	while (j->busy)
+		sleep_ms(1);
+	struct list keep;
+	forget_all(j, &keep);                             // normally there is nothing left
+	let_go(&keep);
 }

@@ -68,6 +68,14 @@ static ssize_t pipe_read(struct file *f, void *user, size_t n, u64 *pos)
 	}
 }
 
+int pipe_wait_room(struct file *f, size_t n)
+{
+	struct pipe *p = f->inode->pipe;
+	if (!(f->flags & O_ACCMODE) || !p->readers || PIPE_SIZE - p->used >= n)
+		return 0;
+	return f->flags & O_NONBLOCK ? -EAGAIN : wait_event_intr(&p->wr, PIPE_SIZE - p->used >= n || !p->readers);
+}
+
 static ssize_t pipe_write(struct file *f, const void *user, size_t n, u64 *pos)
 {
 	struct pipe *p = f->inode->pipe;

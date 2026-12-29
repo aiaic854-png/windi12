@@ -204,9 +204,9 @@ int main(int argc, char **argv)
 	}
 
 	struct { const char *tty; pid_t pid; time_t since; } line[2] = { { "/dev/tty1", 0, 0 }, { "/dev/ttyS0", 0, 0 } };
-	char *shell[] = { "-bash", NULL }, *login[] = { "/usr/bin/login", NULL };
-	int installed = !access("/etc/windi-installed", F_OK) && !recovery;
-	(void)shell;
+	char *login[] = { "/usr/bin/login", NULL }, *sh[] = { "/usr/bin/bash", "--login", NULL };
+	char *rescue[] = { "/usr/sbin/sulogin", NULL };   // asks for the password of root, without PAM
+	int installed = !access("/etc/windi-installed", F_OK);
 	while (!wanted) {
 		for (int i = 0; i < 2; i++) {
 			if (line[i].pid || access(line[i].tty, F_OK))
@@ -214,8 +214,7 @@ int main(int argc, char **argv)
 			if (time(NULL) - line[i].since < 1)
 				sleep(1);                 // don't spin if it can't start
 			line[i].since = time(NULL);
-			char *sh[] = { "/usr/bin/bash", "--login", NULL };
-			line[i].pid = start(installed ? login : sh, line[i].tty);
+			line[i].pid = start(!installed ? sh : recovery ? rescue : login, line[i].tty);
 		}
 		int st;
 		pid_t p = waitpid(-1, &st, 0);

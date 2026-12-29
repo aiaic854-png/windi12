@@ -373,8 +373,6 @@ ssize_t generic_read(struct file *f, void *user, size_t n, u64 *pos)
 			f->ra_next += f->ra_size;
 		}
 		struct page *p;
-		static const u8 empty[1];
-		(void)empty;
 		if (!m->ops && !radix_has(m, idx)) {              // a hole in a file in memory
 			size_t part = MIN(MIN(n - done, PAGE_SIZE - at), i->size - *pos);
 			if (zero_user((u8 *)user + done, part))
