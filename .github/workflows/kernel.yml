@@ -1,0 +1,84 @@
+name: Windi kernel
+
+# Builds the kernel and its live system from scratch and runs every test in QEMU, once on an
+# emulated processor and once on the real one of the build computer. Publishes nothing: the
+# ISO can be downloaded from the page of the run for two weeks.
+on:
+  push:
+    branches: [windi-kernel]
+    paths: ["kernel/**", ".github/workflows/kernel.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc make clang lld xorriso mtools squashfs-tools shellcheck
+      - name: Take the programs out of the published Windi
+        run: |
+          gh release download v0.3.0 -p '*.iso' -D "$RUNNER_TEMP"
+          sudo kernel/tools/get-windi.sh "$RUNNER_TEMP"/windi-12-0.3.0-amd64.iso "$RUNNER_TEMP/root"
+          sudo chown -R "$USER" "$RUNNER_TEMP/root"
+      - name: Build
+        working-directory: kernel
+        run: |
+          shellcheck -S warning tools/*.sh tests/*.sh user/windi-install
+          tools/build-system.sh "$RUNNER_TEMP/root"
+          python3 tools/mkiso.py build build/initrd.img "" windi-kernel.iso
+          tar cf build.tar build/*.krn build/*.bin build/*.EFI build/initrd.img
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windi-kernel-iso
+          path: kernel/windi-kernel.iso
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: kernel/build.tar
+          retention-days: 1
+
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        processor: [emulated, real]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: kernel
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 ovmf xorriso mtools e2fsprogs
+          sudo chmod 666 /dev/kvm || true
+      - name: Test
+        working-directory: kernel
+        run: |
+          tar xf build.tar
+          python3 tools/test.py ${{ matrix.processor == 'real' && '--kvm' || '' }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.processor }}
+          path: |
+            kernel/build/test/*.log
+            kernel/build/test/*.cuts/*serial
