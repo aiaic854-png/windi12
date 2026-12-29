@@ -39,7 +39,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q mmdebstrap squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin \
-            mtools dosfstools librsvg2-bin ubuntu-keyring webp shellcheck
+            mtools dosfstools librsvg2-bin ubuntu-keyring webp shellcheck python3-numpy python3-pil
 
       - name: Check the source
         run: cd windi12 && ./scripts/check.sh

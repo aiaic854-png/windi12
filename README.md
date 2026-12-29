@@ -19,4 +19,4 @@ A free, open-source desktop system that feels familiar if you come from Windows.
 
 Everything is in `windi12-source.tar.gz`. When a new one is uploaded, GitHub builds the ISO and puts it under Releases. The version number is `OS_BUILD` in `config/windi.conf`.
 
-Windi is built from Ubuntu 26.04 LTS packages and KDE Plasma. It is an independent project, not made, approved or supported by Microsoft, Canonical or KDE.
+Windi is built from Ubuntu 26.04 LTS packages and KDE Plasma. The symbols on its icons come from [Phosphor Icons](https://phosphoricons.com) (MIT). It is an independent project, not made, approved or supported by Microsoft, Canonical or KDE.
