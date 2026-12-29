@@ -220,8 +220,12 @@ static int write_log(struct journal *j, u32 *end)
 {
 	struct batch x = BATCH(j);
 	struct list pages, *n = j->entries.next;          // pages: ours, given back at the end
-	u32 at = j->first, per = 1 + (j->bs - sizeof(struct jhead) - 24) / 8;
-	int err = put_super(j, j->first, false);
+	// The commit before this one must stay complete until this one is: should the super block
+	// of the journal not have arrived yet, the next start repeats the old one.
+	u32 size = (j->len - j->first) / 2, at = j->first + (j->half ? size : 0), limit = at + size;
+	u32 per = 1 + (j->bs - sizeof(struct jhead) - 24) / 8;
+	int err = put_super(j, at, false);
+	j->half = !j->half;
 	list_init(&pages);
 	while (!err && n != &j->entries) {
 		struct page *desc = page_alloc(0, GFP_ZERO);      // says where the blocks after it belong
@@ -247,7 +251,7 @@ static int write_log(struct journal *j, u32 *end)
 				w += 16;
 			}
 		}
-		if (at + k + 2 > j->len) {
+		if (at + k + 2 > limit) {
 			err = -ENOSPC;
 			break;
 		}
@@ -343,9 +347,15 @@ int jcommit(struct journal *j)
 	struct kept *k;
 	ASSERT(!t->jdepth);
 	j->busy++;
-	wait_event(&gate, !committing);
+	u64 enough = j->begun + 1;                        // a commit that begins from now on contains all we want
+	wait_event(&gate, !committing || j->finished >= enough);
+	if (j->finished >= enough) {                      // somebody else did it while we waited
+		j->busy--;
+		return j->result;
+	}
 	committing = true;
 	wait_event(&gate, !handles);
+	j->begun++;
 	t->jdepth = 1;                                    // what we call may pass the gate
 
 	// contents of files first: the structure must never point to blocks with old garbage
@@ -374,8 +384,11 @@ int jcommit(struct journal *j)
 		if (!e)
 			e = blockdev_flush(j->bdev);
 		j->seq++;
+		// The journal is empty again. If the power fails before that is certain, the same
+		// blocks are written to the same places once more. That's harmless, as long as the
+		// next commit doesn't overwrite this one: see write_log.
 		if (!e)
-			e = put_super(j, 0, true);        // the journal is empty again
+			e = put_super(j, 0, false);
 		if (e) {
 			kprintf("journal on %s: can't be written (%d), the file system is only read from now on\n", j->bdev->name, e);
 			j->sb->flags |= MS_RDONLY;
@@ -388,6 +401,8 @@ forget:;
 	forget_all(j, &keep);
 	t->jdepth = 0;
 	committing = false;
+	j->finished = j->begun;
+	j->result = err;
 	wake_all(&gate);
 	let_go(&keep);
 	j->busy--;

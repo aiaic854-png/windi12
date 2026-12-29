@@ -365,28 +365,33 @@ static void flusher(void *arg)
 	}
 }
 
+static int sync_maps(bool disks)                         // contents of files, or of the caches of disks
+{
+	int err = 0, n = 0;
+	struct mapping *m;
+	list_for(m, &dirty_maps, dirty_node)
+		n++;
+	while (n-- && !list_empty(&dirty_maps)) {         // each one once: others may go on writing
+		m = list_first(&dirty_maps, struct mapping, dirty_node);
+		list_del(&m->dirty_node);
+		list_add_tail(&dirty_maps, &m->dirty_node);
+		if (S_ISBLK(m->inode->mode) != disks)
+			continue;
+		struct inode *ino = m->inode;
+		inode_get(ino);
+		int e = mapping_sync(m, true);
+		err = err ? err : e;
+		inode_put(ino);
+	}
+	return err;
+}
+
 int sync_everything(void)
 {
-	int err = 0;
-	for (int pass = 0; pass < 2; pass++) {            // writing files changes file system data
-		super_writeback(true);
-		int n = 0;                                // each file once: others may go on writing
-		struct mapping *m;
-		list_for(m, &dirty_maps, dirty_node)
-			n++;
-		while (n-- && !list_empty(&dirty_maps)) {
-			m = list_first(&dirty_maps, struct mapping, dirty_node);
-			list_del(&m->dirty_node);
-			list_add_tail(&dirty_maps, &m->dirty_node);
-			struct inode *ino = m->inode;
-			inode_get(ino);
-			int e = mapping_sync(m, true);
-			err = err ? err : e;
-			inode_put(ino);
-		}
-	}
-	int e = blockdev_flush_all();
-	return err ? err : e;
+	int e1 = sync_maps(false);
+	super_writeback(true);                            // inodes: into the journal or the cache of the disk
+	int e2 = sync_maps(true), e3 = blockdev_flush_all();
+	return e1 ? e1 : e2 ? e2 : e3;
 }
 
 // ---- cutting files short ----------------------------------------------------------------

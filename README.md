@@ -15,6 +15,10 @@ A free, open-source desktop system that feels familiar if you come from Windows.
 3. Restart the computer, open the boot menu (often F12, F9 or Esc) and choose the stick.
 4. Look around. Nothing on the computer changes unless you open **Install Windi**.
 
+## Windi's own kernel (experimental)
+
+Windi 12 runs on Linux. Next to it, the folder [`kernel`](kernel) holds an operating system kernel and a boot loader written from scratch for Windi. They start on their own, run Windi's existing command line programs and can be installed on a disk, but there is no desktop and no network on them yet. See [what works and what doesn't](kernel/docs/STATUS.md).
+
 ## Source code
 
 Everything is in `windi12-source.tar.gz`. When a new one is uploaded, GitHub builds the ISO and puts it under Releases. The version number is `OS_BUILD` in `config/windi.conf`.

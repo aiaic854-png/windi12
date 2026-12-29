@@ -98,7 +98,8 @@ def main():
     flushes = [i for i, e in enumerate(es) if e[2] & FLUSH]
     print(f'{len(es)} writes and flushes, {len(flushes)} flushes')
     rnd = random.Random(int(os.environ.get('SEED', '1')))
-    points = sorted(rnd.sample(range(1, len(es)), min(cuts, len(es) - 1)))
+    # half of them just before a flush, when the most is still under way
+    points = sorted(set(rnd.sample(range(1, len(es)), min(cuts // 2, len(es) - 1)) + rnd.sample(flushes[1:], min(cuts - cuts // 2, len(flushes) - 1))))
     L, N = open(log, 'rb'), open(now, 'r+b')
 
     def apply(f, e):
@@ -124,9 +125,11 @@ def main():
         subprocess.run(['cp', '--sparse=always', now, trial], check=True)
         with open(trial, 'r+b') as T:
             rest = list(range(last, c))
-            chance = rnd.choice((0, .3, .7, 1))
+            how = rnd.choice(('none', '30 %', '70 %', 'all', 'all but one', 'all but the first ones'))
+            chance = {'none': 0, '30 %': .3, '70 %': .7}.get(how, 1)
+            late = set(rnd.sample(rest, min(1, len(rest))) if how == 'all but one' else rest[:rnd.randint(1, len(rest))] if 'first' in how and rest else [])
             for i in rest:
-                if rnd.random() < chance or es[i][2] & FUA:
+                if (rnd.random() < chance and i not in late) or es[i][2] & FUA:
                     apply(T, es[i])
         if c in own:
             start_windi(c, trial)
@@ -135,7 +138,7 @@ def main():
         if why:
             bad += 1
             shutil.copyfile(trial, f'{work}/bad-{c}.img')
-            print(f'cut after write {c} ({len(rest)} not flushed, {chance:.0%} of them kept): {why}')
+            print(f'cut after write {c} ({len(rest)} not flushed, of these kept: {how}): {why}')
             if bad > 3:
                 break
     for c, d, p in started:

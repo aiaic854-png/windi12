@@ -20,7 +20,9 @@ struct journal {
 	bool (*low)(struct super *sb);        // few free blocks left
 	struct journal *next;
 	int busy;                             // jcommit is at work: don't take it away
-	u64 round;
+	u64 round, begun, finished;           // number of commits
+	int result;                           // of the last one
+	bool half;                            // which half of the journal the next one goes to
 	u64 commits;
 };
 

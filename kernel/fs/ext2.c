@@ -1285,10 +1285,14 @@ static bool few_blocks(struct super *sb)
 static int ext2_commit(struct super *sb)
 {
 	struct ext2 *fs = sb->priv;
+	return fs->j ? jcommit(fs->j) : -EOPNOTSUPP;
+}
+
+// Until nothing is left: ending one step can start another, files without a name are deleted then.
+static int commit_all(struct super *sb)
+{
+	struct ext2 *fs = sb->priv;
 	int e = 0;
-	if (!fs->j)
-		return -EOPNOTSUPP;
-	// ending one step can start another: files without a name are deleted now
 	for (int k = 0; !e && k < 8 && (!k || fs->j->count || sb->inodes_dirty || !list_empty(&fs->j->keep)); k++)
 		e = jcommit(fs->j);
 	return e;
@@ -1365,7 +1369,7 @@ static int ext2_remount(struct super *sb, bool writable)
 		return 0;
 	}
 	if (fs->j) {
-		e = ext2_commit(sb);
+		e = commit_all(sb);
 		if (e)
 			return e;
 		sb->journaled = false;

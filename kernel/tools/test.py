@@ -37,11 +37,11 @@ def uefi(name):
     return ['-drive', f'if=pflash,format=raw,readonly=on,file={OVMF}', '-drive', f'if=pflash,format=raw,file={T}/{name}.vars']
 
 
-def machine(name, args, limit, smp=2, mem=1024):
+def machine(name, args, limit, smp=2, mem=1024, cpu=None):
     """one start; returns what came out of the serial line"""
     log = f'{T}/{name}.log'
     q = ['qemu-system-x86_64', '-m', str(mem), '-smp', str(smp), '-display', 'none', '-serial', 'file:' + log, '-no-reboot'] + \
-        (['-accel', 'kvm', '-cpu', 'host'] if kvm else ['-cpu', 'max']) + args
+        (['-accel', 'kvm', '-cpu', cpu or 'host'] if kvm else ['-cpu', cpu or 'max']) + args
     p = subprocess.Popen(q, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     end, text = time.time() + limit, ''
     while p.poll() is None and time.time() < end:
@@ -101,13 +101,25 @@ def start(name, how, smp):
     return counted(machine(name, ['-machine', 'q35'] + (uefi(name) if 'uefi' in how else []) + args, 90, smp))
 
 
+def computer(name, args, **more):
+    return counted(machine(name, ['-cdrom', iso(name, 'run=/tests/run.sh')] + args, 120, **more))
+
+
+def big_sectors(name):
+    path, d = disk(name, 600)
+    args = ['-machine', 'q35', '-device', 'nvme,drive=d,serial=1,logical_block_size=4096,physical_block_size=4096']
+    text = machine(name, ['-cdrom', iso(name, 'run=/tests/run.sh testdisk')] + d + args, 150)
+    fsck(path)
+    return counted(text)
+
+
 def programs(name):
     return counted(machine(name, ['-machine', 'q35', '-cdrom', iso(name, 'run=/tests/programs.sh')], 90))
 
 
 def on_disk(name, kind, extra, smp):
     path, d = disk(name, 600)
-    text = machine(name, ['-cdrom', iso(name, 'run=/tests/run.sh testdisk ' + extra)] + d + DISK[kind], 150, smp)
+    text = machine(name, ['-cdrom', iso(name, 'run=/tests/run.sh testdisk ' + extra)] + d + DISK[kind], 600 if kvm and 'safe' in extra else 150, smp)      # word by word is slow on a virtual processor
     fsck(path)
     return counted(text)
 
@@ -148,6 +160,9 @@ tests = {
     'cd-bios': lambda n: start(n, 'cd bios', 4), 'cd-uefi': lambda n: start(n, 'cd uefi', 2),
     'stick-bios': lambda n: start(n, 'stick bios', 1), 'stick-uefi': lambda n: start(n, 'stick uefi', 2),
     'programs': programs,
+    'old-processor': lambda n: computer(n, ['-machine', 'pc'], cpu='qemu64', smp=1, mem=256),
+    'large': lambda n: computer(n, ['-machine', 'q35'], smp=8, mem=6144),
+    'sectors-4k': big_sectors,
     'sata': lambda n: on_disk(n, 'sata', '', 2), 'nvme-1k': lambda n: on_disk(n, 'nvme', 'testbs=1024', 2),
     'virtio-ext2': lambda n: on_disk(n, 'virtio', 'testfs=ext2', 4), 'ide': lambda n: on_disk(n, 'ide', '', 1), 'ide-safe': lambda n: on_disk(n, 'ide', 'safe', 2),
     'usb': lambda n: on_disk(n, 'usb', '', 2),
