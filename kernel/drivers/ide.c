@@ -1,9 +1,16 @@
-// Old IDE disks, by polling. Slow, but works on every PC from the 1990s on and in emulators.
+// Old IDE disks. The controller moves the data itself (bus master DMA) if it can, otherwise
+// the processor does it word by word: slow, but it works on every PC.
 #include "dev.h"
 #include "sched.h"
 
-struct chan { u16 io, ctl; struct mutex lock; struct blockdev *devs[2]; struct waitq work; struct list todo; };
-struct ide { struct blockdev dev; struct chan *c; int unit; bool lba48; };
+struct piece { u32 phys; u16 len, last; };            // len 0 = 64 KB
+struct chan {
+	u16 io, ctl, bm;                              // bm: registers for DMA, 0 = there are none
+	struct piece *table;
+	struct waitq work, irq;
+	struct list todo;
+};
+struct ide { struct blockdev dev; struct chan *c; int unit, block; bool lba48, dma; };      // block: sectors at once without DMA
 
 static bool wait_ready(struct chan *c, bool drq)
 {
@@ -50,20 +57,83 @@ static int command(struct ide *d, u8 cmd, u64 lba, u32 n)
 	return 0;
 }
 
+static void ide_irq(void *arg)
+{
+	struct chan *c = arg;
+	if (inb(c->bm + 2) & 4) {
+		inb(c->io + 7);                           // the disk takes its request back
+		wake_all(&c->irq);
+	}
+}
+
+// 1: this can't be done with DMA
+static int run_dma(struct ide *d, struct bio *b)
+{
+	struct chan *c = d->c;
+	bool w = b->op == BIO_WRITE;
+	u32 n = 0;
+	if (!d->dma)
+		return 1;
+	for (int i = 0; i < b->nseg; i++) {
+		u64 at = b->seg[i].phys, end = at + b->seg[i].len;
+		if (end > 1ull << 32 || at & 1)
+			return 1;
+		while (at < end) {                        // a piece may not cross a border of 64 KB
+			u64 part = MIN(end - at, 0x10000 - (at & 0xffff));
+			if (n == PAGE_SIZE / sizeof *c->table)
+				return 1;
+			c->table[n++] = (struct piece){ at, part, 0 };
+			at += part;
+		}
+	}
+	c->table[n - 1].last = 0x8000;
+	outb(c->bm, 0);
+	outl(c->bm + 4, virt_to_phys(c->table));
+	outb(c->bm + 2, inb(c->bm + 2) | 6);                  // forget old errors and interrupts
+	if (command(d, d->lba48 ? (w ? 0x35 : 0x25) : (w ? 0xca : 0xc8), b->sector, b->bytes / 512))
+		return -EIO;
+	outb(c->bm, w ? 1 : 9);
+	u64 end = now_ns() + 10 * NSEC;
+	u8 s;
+	while (!((s = inb(c->bm + 2)) & 6) && now_ns() < end)     // should the interrupt get lost, look every 2 ms
+		wait_event_state(&c->irq, inb(c->bm + 2) & 6, T_WAITING, now_ns() + 2 * MSEC);
+	outb(c->bm, 0);
+	u8 st = inb(c->io + 7);
+	outb(c->bm + 2, s | 6);
+	if (s & 2 || !(s & 4) || st & 0xa1) {
+		kprintf("%s: DMA failed (%x, %x), going on without it\n", d->dev.name, s, st);
+		d->dma = false;
+		outb(c->ctl, 6);                          // reset
+		udelay(20);
+		outb(c->ctl, 2);
+		sleep_ms(5);
+		return wait_ready(c, false) ? 1 : -EIO;
+	}
+	return 0;
+}
+
 static int run(struct ide *d, struct bio *b)
 {
 	struct chan *c = d->c;
 	if (b->op == BIO_FLUSH)
 		return command(d, d->lba48 ? 0xea : 0xe7, 0, 0) || !wait_ready(c, false) ? -EIO : 0;
+	int e = run_dma(d, b);
+	if (e <= 0)
+		return e;
 	bool w = b->op == BIO_WRITE;
-	u8 cmd = d->lba48 ? (w ? 0x34 : 0x24) : (w ? 0x30 : 0x20);
+	u8 cmd = d->block > 1 ? (d->lba48 ? (w ? 0x39 : 0x29) : (w ? 0xc5 : 0xc4)) : d->lba48 ? (w ? 0x34 : 0x24) : (w ? 0x30 : 0x20);
+	int left = 0;                                         // of what the disk is ready for
 	if (command(d, cmd, b->sector, b->bytes / 512))
 		return -EIO;
 	for (int i = 0; i < b->nseg; i++) {
 		u8 *p = phys_to_virt(b->seg[i].phys);
 		for (u32 at = 0; at < b->seg[i].len; at += 512) {
-			if (!wait_ready(c, true))
-				return -EIO;
+			if (!left) {
+				if (!wait_ready(c, true))
+					return -EIO;
+				left = d->block;
+			}
+			left--;
 			u64 n = 256;
 			void *q = p + at;
 			if (w)
@@ -99,7 +169,7 @@ static void worker(void *arg)
 	}
 }
 
-static void ide_channel(u16 io, u16 ctl)
+static void ide_channel(u16 io, u16 ctl, u16 bm, int irq)
 {
 	extern void ata_string(char *out, const u16 *id, int words);
 	extern int ata_letter;
@@ -136,6 +206,12 @@ static void ide_channel(u16 io, u16 ctl)
 			c->io = io;
 			c->ctl = ctl;
 			waitq_init(&c->work);
+			waitq_init(&c->irq);
+			struct page *p = bm ? page_alloc(0, GFP_ZERO) : NULL;
+			if (p && page_to_phys(p) < 1ull << 32 && !irq_isa(irq, ide_irq, c)) {
+				c->bm = bm;
+				c->table = page_virt(p);
+			}
 			list_init(&c->todo);
 			kthread("ide", worker, c);
 		}
@@ -144,6 +220,11 @@ static void ide_channel(u16 io, u16 ctl)
 		d->c = c;
 		d->unit = u;
 		d->lba48 = id[83] & 1 << 10;
+		d->dma = c->bm && id[49] & 1 << 8;
+		d->block = 1;
+		int most = id[47] & 255;
+		if (most > 1 && !command(d, 0xc6, 0, most) && wait_ready(c, false))
+			d->block = most;
 		struct blockdev *b = &d->dev;
 		if (d->lba48)
 			memcpy(&b->sectors, &id[100], 8);
@@ -155,7 +236,7 @@ static void ide_channel(u16 io, u16 ctl)
 		b->priv = d;
 		ata_string(b->model, id + 27, 20);
 		snprintf(b->name, sizeof b->name, "sd%c", 'a' + ata_letter++);
-		outb(ctl, 2);                             // no interrupts, please
+		outb(ctl, c->bm ? 0 : 2);                 // interrupts only with DMA
 		blockdev_add(b);
 	}
 }
@@ -164,13 +245,14 @@ static int ide_probe(struct pci_dev *d)
 {
 	bool io;
 	pci_write(d, 4, 2, pci_read(d, 4, 2) | 5);
+	u16 bm = d->prog & 0x80 && !cmdline_has("safe") ? pci_bar(d, 4, NULL, &io) : 0;
 	for (int ch = 0; ch < 2; ch++) {
 		if (d->prog >> ch * 2 & 1) {
 			u16 a = pci_bar(d, ch * 2, NULL, &io), b = pci_bar(d, ch * 2 + 1, NULL, &io);
 			if (a && io)
-				ide_channel(a, b + 2);
+				ide_channel(a, b + 2, 0, 0);
 		} else {
-			ide_channel(ch ? 0x170 : 0x1f0, ch ? 0x376 : 0x3f6);
+			ide_channel(ch ? 0x170 : 0x1f0, ch ? 0x376 : 0x3f6, bm ? bm + ch * 8 : 0, 14 + ch);
 		}
 	}
 	return 0;

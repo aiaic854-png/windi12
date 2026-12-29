@@ -1,6 +1,7 @@
 #!/usr/bin/bash
 # Do the programs that come with the system do their work? run=/tests/programs.sh
 fails=0; cd "$(mktemp -d)" || exit 1
+# shellcheck disable=SC2053          # the expected text is a pattern
 is() { local want="$1" have; shift; have=$("$@" 2>&1); if [[ "$have" == $want ]]; then echo "ok   $*"; else echo "FAIL $*: ${have:0:300}"; fails=$((fails+1)); fi; }
 sh() { bash -c "$1"; }
 mkdir -p d/e; seq 1000 > d/n; echo hello > d/e/h; ln -s n d/l

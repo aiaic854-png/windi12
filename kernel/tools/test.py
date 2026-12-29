@@ -149,7 +149,7 @@ tests = {
     'stick-bios': lambda n: start(n, 'stick bios', 1), 'stick-uefi': lambda n: start(n, 'stick uefi', 2),
     'programs': programs,
     'sata': lambda n: on_disk(n, 'sata', '', 2), 'nvme-1k': lambda n: on_disk(n, 'nvme', 'testbs=1024', 2),
-    'virtio-ext2': lambda n: on_disk(n, 'virtio', 'testfs=ext2', 4), 'ide': lambda n: on_disk(n, 'ide', '', 1),
+    'virtio-ext2': lambda n: on_disk(n, 'virtio', 'testfs=ext2', 4), 'ide': lambda n: on_disk(n, 'ide', '', 1), 'ide-safe': lambda n: on_disk(n, 'ide', 'safe', 2),
     'usb': lambda n: on_disk(n, 'usb', '', 2),
     'hard-4cpu': lambda n: hard(n, 'sata', 4, 512), 'hard-2cpu': lambda n: hard(n, 'nvme', 2, 1024),
     'damage': lambda n: damage(n, os.environ.get('SEED', '7')),
