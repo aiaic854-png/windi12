@@ -33,6 +33,7 @@ static void program_timer(struct cpu *c)
 		when = MIN(when, list_first(&timers, struct timer, node)->when);
 	if (c->cur != c->idle)
 		when = MIN(when, now_ns() + SLICE);
+	when = MAX(when, now_ns() + 100000);              // a timer that wants to go off all the time must not get all the time
 	c->timer_at = when;
 	lapic_timer(when);
 }

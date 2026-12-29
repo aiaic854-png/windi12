@@ -46,18 +46,53 @@ static ssize_t random_read(struct file *f, void *u, size_t n, u64 *p)
 
 extern struct waitq klog_wait;
 
+// One message per read, as "priority,number,microseconds,-;text", which is what dmesg expects.
 static ssize_t kmsg_read(struct file *f, void *u, size_t n, u64 *p)
 {
-	char *b = kmalloc(4096);
-	u64 next;
-	(void)f;
-	if (!b)
-		return -ENOMEM;
-	size_t k = klog_read(b, *p, MIN(n, 4096ull), &next);
-	*p = next;
-	int e = copy_to_user(u, b, k);
-	kfree(b);
-	return e ? e : (ssize_t)k;
+	for (;;) {
+		char b[512], out[600];
+		u64 next;
+		if (*p >= klog_end()) {
+			if (f->flags & O_NONBLOCK)
+				return -EAGAIN;
+			int e = wait_event_intr(&klog_wait, *p < klog_end());
+			if (e)
+				return e;
+		}
+		size_t k = klog_read(b, *p, sizeof b - 1, &next);
+		u64 from = next - k;
+		b[k] = 0;
+		char *nl = strchr(b, '\n');
+		size_t len = nl ? (size_t)(nl - b) : k;
+		*p = from + len + (nl != NULL);
+		b[len] = 0;
+		const char *s = b;
+		if (*s != '[')
+			continue;                         // the rest of a line whose start is gone, or an empty one
+		for (s++; *s == ' '; s++)
+			;
+		u64 t = strtou(s, &s, 10) * 1000000;
+		if (*s == '.')
+			t += strtou(s + 1, &s, 10);
+		if (*s == ']')
+			s += 2;
+		size_t l = snprintf(out, sizeof out, "6,%lu,%lu,-;%s\n", from, t, s);
+		if (l > n)
+			return -EINVAL;
+		return copy_to_user(u, out, l) ? -EFAULT : (ssize_t)l;
+	}
+}
+
+static i64 kmsg_seek(struct file *f, i64 o, int w)
+{
+	(void)o;
+	return w == 0 ? (i64)(f->pos = 0) : (f->pos = klog_end(), 0);
+}
+
+static u32 kmsg_poll(struct file *f, struct polltable *pt)
+{
+	poll_wait(pt, &klog_wait);
+	return f->pos < klog_end() ? POLLIN | POLLRDNORM : 0;
 }
 
 static ssize_t kmsg_write(struct file *f, const void *u, size_t n, u64 *p)
@@ -79,7 +114,7 @@ static const struct file_ops null_fops = { .read = null_read, .write = null_writ
 static const struct file_ops zero_fops = { .read = zero_read, .write = null_write, .seek = null_seek, .mmap = zero_mmap };
 static const struct file_ops full_fops = { .read = zero_read, .write = full_write, .seek = null_seek };
 static const struct file_ops random_fops = { .read = random_read, .write = null_write, .seek = null_seek };
-static const struct file_ops kmsg_fops = { .read = kmsg_read, .write = kmsg_write, .seek = null_seek };
+static const struct file_ops kmsg_fops = { .read = kmsg_read, .write = kmsg_write, .seek = kmsg_seek, .poll = kmsg_poll };
 
 void mem_devices_init(void)
 {

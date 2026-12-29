@@ -12,6 +12,14 @@ gcc -static -Os -Wall -Wextra -Wno-unused-result -s -o $root/usr/sbin/init user/
 for n in poweroff reboot halt; do ln -f $root/usr/sbin/init $root/usr/sbin/$n; done
 ln -sf /proc/mounts $root/etc/mtab
 [ ! -e user/windi-install ] || install -m755 user/windi-install $root/usr/sbin/windi-install
+# what the installer writes to a disk
+make -s all
+lib=$root/usr/lib/windi-kernel; mkdir -p $lib
+cp build/windi.krn build/mbr.bin build/stage2.bin $lib/
+truncate -s 0 build/esp.img; truncate -s 34M build/esp.img
+mformat -i build/esp.img -F -v WINDI ::
+mmd -i build/esp.img ::EFI ::EFI/BOOT; mcopy -i build/esp.img build/BOOTX64.EFI ::EFI/BOOT/BOOTX64.EFI
+gzip -9nc build/esp.img > $lib/esp.img.gz
 mkdir -p $root/tests
 for t in tests/*.c; do [ ! -e "$t" ] || gcc -static -O1 -Wall -pthread -o "$root/tests/$(basename "$t" .c)" "$t" -lm; done
 for t in tests/*.sh; do [ ! -e "$t" ] || install -m755 "$t" $root/tests/; done

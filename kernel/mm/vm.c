@@ -678,8 +678,11 @@ struct mm *mm_fork(struct mm *old)
 		if (n->map)
 			list_add(&n->map->vmas, &n->map_node);
 		mm->total += (n->end - n->start) >> PAGE_SHIFT;
-		if (v->map && (v->flags & VM_SHARED || !(v->flags & VM_WRITE)) && v->map->ops)
-			continue;                         // the child reads these from the file again when it needs them
+		// Pages that still are what the file says, the child can take from the page cache when it
+		// needs them. Its own changed copies it can't, even where writing is forbidden by now.
+		bool from_file = v->map && v->map->ops;
+		if (from_file && v->flags & VM_SHARED)
+			continue;
 		for (u64 va = v->start; va < v->end;) {
 			u64 *a = pte_walk(old->cr3, va, false);
 			if (!a) {
@@ -689,7 +692,7 @@ struct mm *mm_fork(struct mm *old)
 			u64 *b = NULL;
 			do {
 				u64 e = *a;
-				if (HAS_PAGE(e)) {
+				if (HAS_PAGE(e) && !(from_file && !(phys_to_page(e & PTE_ADDR)->flags & PG_ANON))) {
 					if (!b && !(b = pte_walk(mm->cr3, va, true)))
 						goto fail;
 					if (!(e & PTE_SPECIAL)) {

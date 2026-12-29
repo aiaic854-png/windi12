@@ -129,7 +129,7 @@ struct super {
 	struct blockdev *bdev;
 	struct dentry *root, *point;          // point: the directory it covers
 	u32 flags, dev;
-	int inode_count;
+	int inode_count, users;
 	char source[64];
 	void *priv;
 	struct list hash[64];

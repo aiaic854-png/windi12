@@ -144,7 +144,7 @@ static int futex_wake_op(u32 *a, u32 *b, int n1, int n2, u32 op)
 		return -EFAULT;
 	phys = (u32 *)((u8 *)phys_to_virt(*e & PTE_ADDR) + ((u64)b & (PAGE_SIZE - 1)));
 	if (!__atomic_compare_exchange_n(phys, &old, new, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
-		return futex_wake_op(a, b, n1, n2, op);
+		return -ERESTART;                         // changed in between: once more from the start
 	int r = futex_wake(a, n1, ~0u);
 	i32 o = old, c = cmp;
 	bool yes;

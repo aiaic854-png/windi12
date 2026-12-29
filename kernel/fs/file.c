@@ -417,7 +417,7 @@ ssize_t generic_write(struct file *f, const void *user, size_t n, u64 *pos)
 	mutex_lock(&i->lock);
 	if (f->flags & O_APPEND)
 		*pos = i->size;
-	u64 limit = cur_proc()->limits[RLIMIT_FSIZE].cur;
+	u64 limit = MIN(cur_proc()->limits[RLIMIT_FSIZE].cur, (u64)INT64_MAX);
 	if (*pos >= limit) {
 		mutex_unlock(&i->lock);
 		send_signal_thread(current_thread(), SIGXFSZ, NULL);

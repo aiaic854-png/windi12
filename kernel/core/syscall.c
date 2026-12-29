@@ -139,6 +139,10 @@ static i64 copy_files(struct file *in, u64 *ip, struct file *out, u64 *op, u64 n
 	if (buf < 0)
 		return buf;
 	while (n) {
+		if (signal_pending(current_thread())) {
+			done = done ? done : -ERESTART;
+			break;
+		}
 		ssize_t r = rw(in, (void *)buf, MIN(n, 64 * KB), ip, false);
 		if (r <= 0) {
 			done = done ? done : r;
@@ -1629,6 +1633,11 @@ static i64 sys_getrandom(u8 *u, u64 n, u32 fl)
 		random_bytes(b, k);
 		if (copy_to_user(u + at, b, k))
 			return -EFAULT;
+		if (at && !(at & 0xffff)) {
+			kernel_breather();
+			if (signal_pending(current_thread()))
+				return at + k;
+		}
 	}
 	return n;
 }

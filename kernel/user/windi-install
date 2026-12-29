@@ -1,0 +1,90 @@
+#!/usr/bin/bash
+# Puts the running live system on a disk, so that it starts from there: windi-install
+# For tests: windi-install --yes --disk NAME --user NAME --password WORD
+set -euo pipefail
+lib=/usr/lib/windi-kernel disk= user= password= yes=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --disk) disk="$2"; shift ;;
+    --user) user="$2"; shift ;;
+    --password) password="$2"; shift ;;
+    --yes) yes=1 ;;
+    *) echo "usage: windi-install [--yes --disk NAME --user NAME --password WORD]"; exit 2 ;;
+  esac
+  shift
+done
+die() { echo "windi-install: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "only the administrator can do this"
+[ ! -e /etc/windi-installed ] || die "this system is installed already; start the live system to install it again"
+
+if [ -z "$disk" ]; then
+  echo; echo "Disks in this computer:"; echo
+  awk -F'\t' '$3 != "readonly" { printf "  %-10s %7.1f GB  %s%s\n", $1, $2/1024, $4, $3 == "removable" ? "  (can be unplugged)" : "" }' /proc/disks
+  echo; read -rp "Name of the disk to install on (Enter = stop): " disk
+  [ -n "$disk" ] || exit 1
+fi
+size="$(awk -F'\t' -v d="$disk" '$1 == d { print $2 }' /proc/disks)"
+[ -n "$size" ] || die "there is no disk called $disk"
+[ "$size" -ge 200 ] || die "$disk is too small, 200 MB are needed"
+grep -q "^/dev/$disk" /proc/mounts && die "$disk is in use"
+if [ -z "$yes" ]; then
+  echo; echo "EVERYTHING on $disk will be erased, including other operating systems:"
+  awk -v d="$disk" 'index($4, d) == 1 && $4 != d { printf "    %s  %.1f GB\n", $4, $3/1048576 }' /proc/partitions
+  echo; read -rp "Type the name of the disk once more to go on: " again
+  [ "$again" = "$disk" ] || { echo "Nothing was changed."; exit 1; }
+fi
+while [ -z "$user" ]; do
+  read -rp "Your user name (small letters): " user
+  [[ "$user" =~ ^[a-z][a-z0-9_-]{0,30}$ ]] || { echo "Small letters, digits, - and _ only."; user=; }
+done
+while [ -z "$password" ]; do
+  read -rsp "Password for $user and for the administrator root: " password; echo
+  read -rsp "Once more: " second; echo
+  [ "$password" = "$second" ] || { echo "They are different."; password=; }
+done
+
+case "$disk" in *[0-9]) p="/dev/${disk}p" ;; *) p="/dev/$disk" ;; esac
+echo "1/5 Dividing the disk"
+wipefs -aq "/dev/$disk" || true
+sfdisk -q --wipe always --wipe-partitions always "/dev/$disk" <<X
+label: gpt
+start=2048, size=2048, type=21686148-6449-6E6F-744E-656564454649, name="boot code"
+size=69632, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="EFI"
+type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="Windi"
+X
+[ -b "${p}3" ] || die "the new partitions did not appear"
+
+echo "2/5 Making the file system"
+mke2fs -q -F -t ext2 -L Windi "${p}3"
+mkdir -p /mnt/target
+mount -t ext2 "${p}3" /mnt/target
+trap 'umount /mnt/target 2>/dev/null || true' EXIT
+
+echo "3/5 Copying the system"
+for d in bin sbin lib lib64 etc usr var root home tests; do [ ! -e "/$d" ] && [ ! -L "/$d" ] || cp -a "/$d" /mnt/target/; done
+mkdir -p /mnt/target/{dev,proc,sys,run,tmp,mnt,boot}
+chmod 1777 /mnt/target/tmp; chmod 700 /mnt/target/root
+cp "$lib/windi.krn" /mnt/target/boot/
+echo "${WINDI_CMDLINE:-}" > /mnt/target/boot/cmdline.txt
+
+echo "4/5 Settings"
+date > /mnt/target/etc/windi-installed
+printf '\nWindi, running on its own kernel (experimental: text only, no network yet).\n\n' > /mnt/target/etc/motd
+echo "${p}3 / ext2 noatime 0 1" >> /mnt/target/etc/fstab
+chroot /mnt/target /usr/sbin/useradd -m -s /usr/bin/bash "$user"
+printf '%s:%s\nroot:%s\n' "$user" "$password" "$password" | chroot /mnt/target /usr/sbin/chpasswd
+
+echo "5/5 Making it start"
+dd if="$lib/stage2.bin" of="${p}1" bs=512 conv=notrunc status=none
+gunzip -c "$lib/esp.img.gz" | dd of="${p}2" bs=1M conv=notrunc status=none
+# the boot sector gets the place and length of the second stage; the partition table stays
+n=$(( ($(stat -c %s "$lib/stage2.bin") + 511) / 512 ))
+{ dd if="$lib/mbr.bin" bs=1 count=424 status=none
+  printf "\\x00\\x08\\x00\\x00\\x00\\x00\\x00\\x00\\x$(printf %02x $((n & 255)))\\x$(printf %02x $((n >> 8)))"
+} > /tmp/mbr
+dd if=/tmp/mbr of="/dev/$disk" bs=434 count=1 conv=notrunc status=none
+sync
+umount /mnt/target
+trap - EXIT
+e2fsck -fn "${p}3" > /tmp/fsck.log 2>&1 || { cat /tmp/fsck.log; die "the new file system is not in order"; }
+echo; echo "Done. Take out the CD or stick and type: reboot"

@@ -497,6 +497,9 @@ static int ext2_truncate(struct inode *i, u64 size)
 		return -EROFS;
 	if (i->fs_flags & (FL_IMMUTABLE | FL_APPEND))
 		return -EPERM;
+	u64 per = FS(i)->per_block;
+	if (size / FS(i)->bs > MIN(12 + per + per * per + per * per * per, 0xfffffffeull))
+		return -EFBIG;
 	if (size < i->size) {
 		u64 old = i->size;
 		i->size = size;

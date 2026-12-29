@@ -196,6 +196,8 @@ void pc_end_io(struct page *p, int status, bool write)
 {
 	if (write) {
 		p->flags &= ~PG_WRITEBACK;
+		if (p->mapping)
+			p->mapping->writing--;
 		if (status) {
 			p->flags |= PG_ERROR;
 			if (p->mapping)
@@ -301,6 +303,7 @@ int mapping_sync(struct mapping *m, bool wait)
 				continue;
 			}
 			vm_clean_file(m, at);
+			m->writing++;
 			p->flags = (p->flags & ~(PG_DIRTY | PG_ERROR)) | PG_WRITEBACK;
 			m->dirty--;
 			mem.dirty--;
@@ -368,19 +371,19 @@ int sync_everything(void)
 	int err = 0;
 	for (int pass = 0; pass < 2; pass++) {            // writing files changes file system data
 		super_writeback();
-		while (!list_empty(&dirty_maps)) {
-			struct mapping *m = list_first(&dirty_maps, struct mapping, dirty_node);
+		int n = 0;                                // each file once: others may go on writing
+		struct mapping *m;
+		list_for(m, &dirty_maps, dirty_node)
+			n++;
+		while (n-- && !list_empty(&dirty_maps)) {
+			m = list_first(&dirty_maps, struct mapping, dirty_node);
+			list_del(&m->dirty_node);
+			list_add_tail(&dirty_maps, &m->dirty_node);
 			struct inode *ino = m->inode;
-			if (ino)
-				inode_get(ino);
-			u64 before = m->dirty;
+			inode_get(ino);
 			int e = mapping_sync(m, true);
 			err = err ? err : e;
-			bool stuck = m->dirty && m->dirty >= before;
-			if (ino)
-				inode_put(ino);
-			if (stuck)
-				break;
+			inode_put(ino);
 		}
 	}
 	int e = blockdev_flush_all();

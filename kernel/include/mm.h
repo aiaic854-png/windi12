@@ -50,7 +50,7 @@ struct mapping {
 	struct inode *inode;
 	const struct mapping_ops *ops;        // NULL: lives in memory only (tmpfs)
 	struct radix tree;
-	u64 pages, dirty;
+	u64 pages, dirty, writing;
 	struct list vmas;                     // programs that have it mapped
 	struct list dirty_node;               // on the list of files with something to write
 	int error;                            // a write failed; reported by the next fsync

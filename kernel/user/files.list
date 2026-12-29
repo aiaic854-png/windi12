@@ -19,6 +19,10 @@
 # disks
 /usr/sbin/{mke2fs,mkfs.ext2,e2fsck,fsck.ext2,dumpe2fs,tune2fs,debugfs,resize2fs,badblocks,e2label,sfdisk,fdisk,blkid,blockdev,wipefs,losetup}
 /usr/bin/{lsattr,chattr}
+/usr/bin/{clear,reset,tput}
+/usr/sbin/{useradd,userdel,usermod,groupadd,chpasswd}
+/etc/default/useradd
+/etc/skel
 
 # terminal descriptions, settings
 /usr/share/terminfo/{l/linux,v/vt100,v/vt220,x/xterm,x/xterm-256color,d/dumb,a/ansi}

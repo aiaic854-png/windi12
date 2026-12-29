@@ -15,15 +15,20 @@ static u64 log_end;
 static bool line_start = true;
 extern struct waitq klog_wait;
 struct waitq klog_wait = WAITQ_INIT(klog_wait);
-static bool screen_on, quiet;
+static bool screen_on, serial_quiet;
 
 static void emit(const char *s, size_t n, bool show)
 {
 	for (size_t i = 0; i < n; i++)
 		log_ring[log_end++ % LOG_SIZE] = s[i];
-	serial_write(s, n);
-	if (show && screen_on)
-		console_write(s, n);
+	if (show || !serial_quiet || in_panic)
+		serial_write(s, n);
+	if (show && screen_on) {
+		bool nl = n && s[n - 1] == '\n';
+		console_write(s, n - nl);
+		if (nl)
+			console_write("\r\n", 2);
+	}
 }
 
 static void vlog(bool show, const char *fmt, va_list ap)
@@ -52,7 +57,7 @@ void kprintf(const char *fmt, ...)
 {
 	va_list ap;
 	va_start(ap, fmt);
-	vlog(!quiet || in_panic, fmt, ap);
+	vlog(true, fmt, ap);
 	va_end(ap);
 }
 
@@ -76,8 +81,6 @@ size_t klog_read(char *buf, u64 from, size_t n, u64 *next)
 	*next = from;
 	return k;
 }
-
-void klog_quiet(void) { quiet = true; }
 
 // ---- when nothing works any more --------------------------------------------------------
 
@@ -149,6 +152,41 @@ void panic(const char *fmt, ...)
 	}
 	for (;;)
 		__asm__ volatile("cli; hlt");
+}
+
+// Without the kernel lock, because whoever has it may be the problem.
+void show_state(struct regs *r)
+{
+	static volatile u32 turn;
+	static const char *const states[] = { "waits for a processor", "runs", "sleeps", "waits", "is stopped", "has ended" };
+	struct cpu *c = this_cpu();
+	while (turn % cpu_count != c->id)
+		cpu_pause();
+	u64 off;
+	kprintf("--- processor %u: %s[%d]%s%s\n", c->id, c->cur->name, c->cur->tid, c->locked ? ", has the kernel lock" : "", from_user(r) ? ", in the program" : "");
+	if (!from_user(r))
+		backtrace(r->rbp, r->rip);
+	if (c->id == (u32)cpu_count - 1) {
+		struct thread *t;
+		extern struct list all_threads;
+		list_for(t, &all_threads, all) {
+			kprintf("%5d %-15s %s, cpu %d%s\n", t->tid, t->name, states[t->state], t->cpu, t->pending_kill ? ", to be ended" : "");
+			if (t->state == T_RUNNING)
+				continue;
+			u64 *f = (u64 *)((u64 *)t->rsp)[5];     // the frame pointer that switch_stacks saved
+			for (int i = 0; i < 7 && (u64)f > VMALLOC_BASE && (u64)f < t->kstack_top; i++) {
+				const char *s = ksym(f[1], &off);
+				kprintf(" %s", s ? s : "?");
+				f = (u64 *)f[0];
+			}
+			kprintf("\n");
+		}
+		kprintf("memory: %lu pages free, %lu cached, %lu dirty, %lu anonymous\n", mem.free, mem.cached, mem.dirty, mem.anon);
+		for (struct blockdev *d = blockdevs; d; d = d->next)
+			if (!d->parent)
+				kprintf("%s: %s waiting, %s active\n", d->name, list_empty(&d->queue) ? "nothing" : "requests", list_empty(&d->active) ? "nothing" : "requests");
+	}
+	__atomic_fetch_add(&turn, 1, __ATOMIC_SEQ_CST);
 }
 
 // ---- start-up options -------------------------------------------------------------------
@@ -268,7 +306,8 @@ static void mount_root(void)
 		}
 		if (!b)
 			panic("the disk Windi was started from has disappeared (no driver for it?)");
-		e = do_mount(b->name, NULL, "ext2", cmdline_has("recovery") || cmdline_has("ro") ? MS_RDONLY : 0, "");
+		// read only: init checks it first and then makes it writable
+		e = do_mount(b->name, NULL, "ext2", MS_RDONLY, "");
 		if (e)
 			panic("the file system on %s can't be used (%d)", b->name, e);
 	}
@@ -323,6 +362,7 @@ void kmain(struct boot_info *bi)
 		usb_settle();                             // the disk we need may be a stick
 	mount_root();
 	kprintf("%lu MB of memory are free, starting the first program\n", mem.free >> 8);
+	serial_quiet = !cmdline_has("debug");            // the line belongs to a terminal from now on
 	start_init();
 	thread_exit(0);
 }

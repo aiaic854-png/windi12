@@ -101,12 +101,14 @@ static struct page *take(int order)
 	return NULL;
 }
 
+// Only GFP_USER (pages for programs and files) may sleep. Everything else, kmalloc included,
+// never does: so the kernel can allocate while it walks through a list without the list
+// changing under its feet. In return it may use the last few megabytes.
 struct page *page_alloc(int order, int gfp)
 {
 	struct thread *t = current_thread();
-	bool may_wait = !(gfp & GFP_NOWAIT) && t && t->proc && !t->in_irq;
-	// keep a little back for interrupts and for writing out dirty pages
-	u64 reserve = gfp & GFP_NOWAIT ? 0 : gfp & GFP_USER ? MIN(mem.total / 64, 2048ull) : 64;
+	bool may_wait = gfp & GFP_USER && t && t->proc && !t->in_irq;
+	u64 reserve = gfp & GFP_NOWAIT ? 0 : gfp & GFP_USER ? MIN(mem.total / 32, 4096ull) : 64;
 	for (int tries = 0;; tries++) {
 		struct page *p = mem.free > reserve + (1ull << order) ? take(order) : NULL;
 		if (p) {
@@ -125,16 +127,12 @@ struct page *page_alloc(int order, int gfp)
 			sleep_ms(20);
 			continue;
 		}
-		if (gfp & GFP_USER) {
-			if (t->pending_kill)
-				return take(order);
-			if (tries < 40) {
-				oom_kill();
-				sleep_ms(10);
-				continue;
-			}
-		}
-		return take(order);
+		if (t->pending_kill)
+			return take(order);
+		if (tries >= 40)
+			return NULL;
+		oom_kill();
+		sleep_ms(10);
 	}
 }
 

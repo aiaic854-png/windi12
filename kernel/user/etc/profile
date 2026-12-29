@@ -2,4 +2,4 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 PAGER=more EDITOR=nano
 [ "$(tty)" = /dev/ttyS0 ] && export TERM=vt220
 PS1='\u@\h:\w\$ '
 alias ls='ls --color=auto' ll='ls -l'
-[ -r /etc/motd ] && [ -z "$MOTD_SHOWN" ] && cat /etc/motd && export MOTD_SHOWN=1
+[ ! -e /etc/windi-installed ] && [ -r /etc/motd ] && [ -z "$MOTD_SHOWN" ] && cat /etc/motd && export MOTD_SHOWN=1

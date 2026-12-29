@@ -127,7 +127,8 @@ static void exception(struct regs *r)
 		if (in_panic)
 			for (;;)
 				__asm__ volatile("cli; hlt");
-		kprintf("NMI on processor %u, reason %x\n", this_cpu()->id, inb(0x61));
+		extern void show_state(struct regs *r);
+		show_state(r);                            // somebody asks what is going on
 		return;
 	}
 	const char *name = vec < (int)ARRAY_LEN(names) ? names[vec] : "unknown exception";

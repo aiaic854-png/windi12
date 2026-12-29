@@ -168,6 +168,14 @@ static void show_partitions(struct text *t, struct proc *p, struct thread *th)
 		add(t, "%4u %7u %10lu %s\n", MAJOR(b->rdev), MINOR(b->rdev), b->sectors / 2, b->name);
 }
 
+static void show_disks(struct text *t, struct proc *p, struct thread *th)
+{
+	(void)p, (void)th;
+	for (struct blockdev *b = blockdevs; b; b = b->next)
+		if (!b->parent)
+			add(t, "%s\t%lu\t%s\t%s\n", b->name, b->sectors >> 11, b->read_only ? "readonly" : b->removable ? "removable" : "fixed", b->model);
+}
+
 static void show_diskstats(struct text *t, struct proc *p, struct thread *th)
 {
 	(void)p, (void)th;
@@ -401,7 +409,7 @@ static ssize_t store_oom(struct proc *p, const char *s, size_t n)
 static const struct entry root_entries[] = {
 	{ "version", 0444, show_version, 0, 0 }, { "uptime", 0444, show_uptime, 0, 0 }, { "loadavg", 0444, show_loadavg, 0, 0 },
 	{ "meminfo", 0444, show_meminfo, 0, 0 }, { "cpuinfo", 0444, show_cpuinfo, 0, 0 }, { "stat", 0444, show_stat, 0, 0 },
-	{ "filesystems", 0444, show_filesystems, 0, 0 }, { "partitions", 0444, show_partitions, 0, 0 }, { "diskstats", 0444, show_diskstats, 0, 0 },
+	{ "filesystems", 0444, show_filesystems, 0, 0 }, { "partitions", 0444, show_partitions, 0, 0 }, { "diskstats", 0444, show_diskstats, 0, 0 }, { "disks", 0444, show_disks, 0, 0 },
 	{ "cmdline", 0444, show_cmdline, 0, 0 }, { "pci", 0444, show_pci, 0, 0 }, { "sysrq-trigger", 0200, 0, store_sysrq, 0 },
 	{ "self", 0777, 0, 0, K_SELF }, { "thread-self", 0777, 0, 0, K_THREAD_SELF }, { "mounts", 0777, 0, 0, K_MOUNTS }, { "sys", 0555, 0, 0, K_DIR }, { 0 },
 };
@@ -640,10 +648,12 @@ static int proc_readdir(struct inode *dir, u64 *pos, dir_emit fn, void *arg)
 			*pos = base + best;
 		}
 	} else if (kind == K_FD_DIR) {
-		struct proc *p = proc_find(pid);
-		if (p && p->files && !is_root() && cur_proc()->cred.uid != p->cred.uid)
-			return -EACCES;
-		for (int i = *pos > base ? *pos - base : 0; p && p->files && i < p->files->max; i++) {
+		for (int i = *pos > base ? *pos - base : 0;; i++) {
+			struct proc *p = proc_find(pid);
+			if (!p || !p->files || i >= p->files->max)
+				break;
+			if (!is_root() && cur_proc()->cred.uid != p->cred.uid)
+				return -EACCES;
 			if (!p->files->fd[i])
 				continue;
 			int r = fn(arg, b, snprintf(b, sizeof b, "%d", i), 200000 + i, 10, base + i + 1);
@@ -652,18 +662,21 @@ static int proc_readdir(struct inode *dir, u64 *pos, dir_emit fn, void *arg)
 			*pos = base + i + 1;
 		}
 	} else if (kind == K_TASK_DIR) {
-		struct proc *p = proc_find(pid);
-		struct thread *t;
-		int from = *pos > base ? *pos - base : 0;
-		if (p)
-			list_for(t, &p->threads, in_proc) {
-				if (t->tid <= from)
-					continue;
-				int r = fn(arg, b, snprintf(b, sizeof b, "%d", t->tid), 300000 + t->tid, 4, base + t->tid);
-				if (r)
-					return r;
-				*pos = base + t->tid;
-			}
+		for (;;) {                                // handing out a name may sleep, so look again every time
+			struct proc *p = proc_find(pid);
+			struct thread *t;
+			int from = *pos > base ? *pos - base : 0, best = 0;
+			if (p)
+				list_for(t, &p->threads, in_proc)
+					if (t->tid > from && (!best || t->tid < best))
+						best = t->tid;
+			if (!best)
+				break;
+			int r = fn(arg, b, snprintf(b, sizeof b, "%d", best), 300000 + best, 4, base + best);
+			if (r)
+				return r;
+			*pos = base + best;
+		}
 	}
 	return 0;
 }

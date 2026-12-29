@@ -222,7 +222,7 @@ u64 inode_shrink(int n)
 		if (!n)
 			break;
 		struct inode *i = d->inode;
-		if (i->dirty || i->map.dirty || i->refs > 1 || !i->map.ops)
+		if (i->dirty || i->map.dirty || i->map.writing || i->refs > 1 || !i->map.ops || d->unhashed)
 			continue;
 		if (!list_empty(&i->map.vmas))
 			continue;
@@ -873,7 +873,8 @@ int do_umount(struct dentry *d, int flags)
 	list_for(p, &all_procs, all)
 		if (p->fs && (p->fs->cwd->inode->sb == sb || p->fs->root->inode->sb == sb))
 			return -EBUSY;
-	sync_everything();
+	if (sync_everything())
+		kprintf("%s: some changes could not be written and are lost\n", sb->source);
 	struct dentry *u;
 again:
 	list_for(u, &unused, lru) {
@@ -882,6 +883,8 @@ again:
 			goto again;
 		}
 	}
+	while (sb->users)
+		sleep_ms(1);
 	// "d" is held by our caller, the root by the file system itself
 	if (sb->root->refs > 2 || !list_empty(&sb->root->children)) {
 		if (!(flags & 2))
@@ -925,21 +928,22 @@ void super_writeback(void)
 	struct super *sb;
 	list_for(sb, &all_supers, all) {
 		struct inode *i;
+		sb->users++;                              // unmounting waits for us
 	again:
-		if (!dirty_inodes)
-			break;
 		list_for(i, &sb->inodes, lru) {
 			if (i->dirty && i->refs) {
 				i->refs++;
 				inode_sync(i);
 				inode_put(i);
-				goto again;
+				if (dirty_inodes)
+					goto again;
+				break;
 			}
 		}
-	}
-	list_for(sb, &all_supers, all)
 		if (sb->ops->sync && !(sb->flags & MS_RDONLY))
 			sb->ops->sync(sb);
+		sb->users--;
+	}
 }
 
 int mounts_text(char *buf, size_t n)
