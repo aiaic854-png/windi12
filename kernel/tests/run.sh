@@ -4,6 +4,7 @@
 echo "TESTS on $(uname -r), $(nproc) processors"
 fails=0
 step() { if "$@"; then echo "ok   $*"; else echo "FAIL $* ($?)"; fails=$((fails+1)); fi; }
+[ ! -e /etc/windi-installed ] || export TEST_DIR=/var/tmp       # started from the disk: test there, not in memory
 /tests/basic || fails=$((fails+$?))
 if grep -qw testdisk /proc/cmdline; then
   disk=$(awk 'NR>2 && $4 !~ /[0-9]$|p[0-9]+$/ || $4 ~ /n[0-9]+$/ {print $4; exit}' /proc/partitions)

@@ -1,0 +1,48 @@
+# What works, and what doesn't
+
+Version 0.1. It's an experimental system for developers: text only, no network. Everything
+here was tested in QEMU and **nothing on a real computer**. Don't install it on a computer
+with files you need.
+
+## Works, with a test
+
+| | How it's tested |
+|---|---|
+| Start with BIOS and UEFI, from CD, USB stick and disk | `cd-bios` `cd-uefi` `stick-bios` `stick-uefi` `install-*` |
+| Memory, processes, threads, signals, timers, pipes, files, locks: 30 groups of checks, which give the same results on Linux | `tests/basic.c`, part of nearly every test |
+| SATA, NVMe, virtio, IDE and USB disks | `sata` `nvme-1k` `virtio-ext2` `ide` `usb`, each followed by `e2fsck` on another system |
+| Heavy load, meaningless system calls from an ordinary user, no memory left | `hard-4cpu` `hard-2cpu` |
+| Damaged file systems and damaged program files | `damage` |
+| Installing, starting from the disk, sign-in with a password, rights | `install-bios` `install-uefi` |
+| Power cuts while files are written: no damage, nothing lost that was reported as safe | `power-sata` `power-nvme-1k` (`tools/powercut.py`) |
+
+Tried by hand: keyboard and mouse on PS/2 and USB, also behind a hub; plugging in and pulling
+out a USB stick; the start menu with safe start and recovery; a fault inside the kernel; switching off and restarting.
+
+## Doesn't work yet
+
+- **No network**: no cable, no Wi-Fi, no sockets, not even between programs of the same computer.
+- **No desktop**: the picture is a plain framebuffer, without help from the graphics card.
+  Windi's Plasma desktop doesn't run on this kernel.
+- No sound, Bluetooth, printers, cameras; no sleep mode, no battery display.
+- No pseudo terminals (`tmux`, `ssh`, terminal windows), no `inotify`, no `sysfs`, no swap,
+  no extended attributes, no containers.
+- ext4 can only be read. FAT, NTFS and exFAT can't be read at all.
+- Keyboard layout: US English only.
+- No Secure Boot (it has to be off), no computers without x86-64, at most 32 processors.
+- The kernel lock limits programs that mostly do system calls to the speed of one processor.
+
+## Open questions
+
+- Once, before version 0.1 was finished, the load test with 4 processors didn't end within
+  110 seconds, while another machine was running at the same time. It never happened again
+  in more than 20 repetitions. A possible cause was removed afterwards (small allocations could
+  sleep in the middle of a list), but there is no proof that this was it. If it comes back: an NMI
+  (`nmi` in the QEMU monitor) prints what every processor and every thread is doing.
+
+## Next steps, in this order
+
+1. Try it on real computers and collect what fails.
+2. Network: a driver for common cards, TCP/IP, sockets.
+3. Pseudo terminals, sockets between programs, `sysfs`.
+4. Graphics: a program that draws windows on `/dev/fb0` or a small DRM driver, then Qt.
