@@ -202,15 +202,20 @@ static i64 sys_copy_file_range(int ifd, u64 *uip, int ofd, u64 *uop, u64 n, u32 
 
 // ---- opening, closing, descriptors ------------------------------------------------------
 
-static i64 sys_open(const char *p, u32 fl, u32 mode) { return do_openat(AT_FDCWD, p, fl, mode); }
-static i64 sys_creat(const char *p, u32 mode) { return do_openat(AT_FDCWD, p, O_CREAT | O_WRONLY | O_TRUNC, mode); }
-static i64 sys_openat(int d, const char *p, u32 fl, u32 mode) { return do_openat(d, p, fl, mode); }
+static i64 sys_open(const char *p, u32 fl, u32 mode) { return do_openat(AT_FDCWD, p, fl, mode, 0); }
+static i64 sys_creat(const char *p, u32 mode) { return do_openat(AT_FDCWD, p, O_CREAT | O_WRONLY | O_TRUNC, mode, 0); }
+static i64 sys_openat(int d, const char *p, u32 fl, u32 mode) { return do_openat(d, p, fl, mode, 0); }
 static i64 sys_openat2(int d, const char *p, const u64 *how, u64 size)
 {
-	u64 h[3];
+	u64 h[3], more;
 	if (size < 24 || copy_from_user(h, how, 24))
 		return size < 24 ? -EINVAL : -EFAULT;
-	return h[2] ? -EINVAL : do_openat(d, p, h[0], h[1]);
+	for (u64 i = 3; i < size / 8; i++)                    // something newer than us
+		if (i >= 512 || get_user(more, how + i) || more)
+			return -E2BIG;
+	if (h[2] & ~0x3full || (h[2] & 24) == 24 || h[0] >> 32 || h[1] & ~07777ull || (h[1] && !(h[0] & O_CREAT)))
+		return -EINVAL;
+	return h[2] & RESOLVE_CACHED ? -EAGAIN : do_openat(d, p, h[0], h[1], h[2]);
 }
 static i64 sys_close(int fd) { return fd_close(fd); }
 static i64 sys_close_range(u32 a, u32 b, u32 fl)

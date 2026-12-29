@@ -141,6 +141,7 @@ struct super {
 };
 
 // ---- names ------------------------------------------------------------------------------
+enum { RESOLVE_NO_XDEV = 1, RESOLVE_NO_MAGICLINKS = 2, RESOLVE_NO_SYMLINKS = 4, RESOLVE_BENEATH = 8, RESOLVE_IN_ROOT = 16, RESOLVE_CACHED = 32 };
 enum { LOOKUP_NOFOLLOW = 1, LOOKUP_PARENT = 2, LOOKUP_DIRECTORY = 4, LOOKUP_EMPTY = 8 };
 struct path_end { struct dentry *dir; char name[NAME_MAX + 1]; int len; bool slash; };       // for creating things
 int path_lookup(struct dentry *start, const char *path, int flags, struct dentry **out);
@@ -180,7 +181,7 @@ struct files *files_fork(struct files *f);
 void files_put(struct files *f);
 void files_exec(struct files *f);                         // close-on-exec
 ssize_t kernel_read(struct inode *ino, u64 off, void *buf, size_t n);
-i64 do_openat(int dirfd, const char *upath, u32 flags, u32 mode);
+i64 do_openat(int dirfd, const char *upath, u32 flags, u32 mode, u32 resolve);
 
 ssize_t generic_read(struct file *f, void *user, size_t n, u64 *pos);
 ssize_t generic_write(struct file *f, const void *user, size_t n, u64 *pos);

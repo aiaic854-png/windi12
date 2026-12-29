@@ -1,5 +1,5 @@
-# The Windi kernel and its boot loader. "make" builds everything into build/,
-# "make iso" a bootable image, "make test" starts it in an emulator and runs the tests.
+# The Windi kernel and its boot loader. "make" builds everything into build/. The live system:
+# tools/build-system.sh, the image: tools/mkiso.py, the tests: tools/test.py.
 B      := build
 CC     := gcc
 CFLAGS := -std=gnu11 -O2 -g -ffreestanding -nostdlib -fno-pic -fno-pie -mcmodel=kernel -mno-red-zone -mgeneral-regs-only \

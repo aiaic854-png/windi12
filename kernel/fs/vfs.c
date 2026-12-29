@@ -324,7 +324,11 @@ struct walk { int links, depth; };
 
 static int walk(struct walk *w, struct dentry *start, const char *path, int flags, struct dentry **out, struct path_end *end)
 {
-	struct dentry *d = dget(*path == '/' || !start ? proc_root() : start);
+	u32 rules = current_thread()->resolve;                // only openat2 sets any
+	if (*path == '/' && rules & RESOLVE_BENEATH)
+		return -EXDEV;
+	struct dentry *top = rules & RESOLVE_IN_ROOT ? current_thread()->resolve_top : proc_root();
+	struct dentry *d = dget(*path == '/' || !start ? top : start);
 	if (*path == '/')
 		d = cross_mounts(d);
 	for (;;) {
@@ -370,7 +374,19 @@ static int walk(struct walk *w, struct dentry *start, const char *path, int flag
 			continue;
 		}
 		if (len == 2 && path[0] == '.' && path[1] == '.') {
-			d = go_up(d);
+			if (rules & (RESOLVE_BENEATH | RESOLVE_IN_ROOT) && d == current_thread()->resolve_top) {
+				if (rules & RESOLVE_BENEATH) {
+					dput(d);
+					return -EXDEV;
+				}
+			} else {
+				struct super *from = d->inode->sb;
+				d = go_up(d);
+				if (rules & RESOLVE_NO_XDEV && d->inode->sb != from) {
+					dput(d);
+					return -EXDEV;
+				}
+			}
 			path = rest;
 			continue;
 		}
@@ -379,9 +395,22 @@ static int walk(struct walk *w, struct dentry *start, const char *path, int flag
 			dput(d);
 			return PTR_ERR(n);
 		}
+		bool leaves = n->mounted;
 		n = cross_mounts(n);
+		if (rules & RESOLVE_NO_XDEV && leaves) {
+			dput(n);
+			dput(d);
+			return -EXDEV;
+		}
 		if (S_ISLNK(n->inode->mode) && (!last || slash || !(flags & LOOKUP_NOFOLLOW))) {
-			if (++w->links > 40 || w->depth >= 8) {     // the kernel stack is small
+			bool magic = n->inode->ops->follow;
+			if (magic && rules & (RESOLVE_BENEATH | RESOLVE_IN_ROOT)) {
+				dput(n);
+				dput(d);
+				return -EXDEV;
+			}
+			if (++w->links > 40 || w->depth >= 8 ||      // the kernel stack is small
+			    rules & RESOLVE_NO_SYMLINKS || (magic && rules & RESOLVE_NO_MAGICLINKS)) {
 				dput(n);
 				dput(d);
 				return -ELOOP;

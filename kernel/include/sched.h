@@ -76,6 +76,8 @@ struct thread {
 	int state;
 	bool pending_kill, on_queue, kernel_only;
 	int tid, cpu, in_irq, mutexes, jdepth;
+	u32 resolve;                          // rules for paths during openat2 (RESOLVE_...)
+	struct dentry *resolve_top;
 	struct proc *proc;                    // NULL for idle threads
 	struct list in_proc, in_hash, all;
 	char name[16];

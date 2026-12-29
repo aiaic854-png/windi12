@@ -101,6 +101,10 @@ def start(name, how, smp):
     return counted(machine(name, ['-machine', 'q35'] + (uefi(name) if 'uefi' in how else []) + args, 90, smp))
 
 
+def programs(name):
+    return counted(machine(name, ['-machine', 'q35', '-cdrom', iso(name, 'run=/tests/programs.sh')], 90))
+
+
 def on_disk(name, kind, extra, smp):
     path, d = disk(name, 600)
     text = machine(name, ['-cdrom', iso(name, 'run=/tests/run.sh testdisk ' + extra)] + d + DISK[kind], 150, smp)
@@ -143,6 +147,7 @@ def power(name, kind, size):
 tests = {
     'cd-bios': lambda n: start(n, 'cd bios', 4), 'cd-uefi': lambda n: start(n, 'cd uefi', 2),
     'stick-bios': lambda n: start(n, 'stick bios', 1), 'stick-uefi': lambda n: start(n, 'stick uefi', 2),
+    'programs': programs,
     'sata': lambda n: on_disk(n, 'sata', '', 2), 'nvme-1k': lambda n: on_disk(n, 'nvme', 'testbs=1024', 2),
     'virtio-ext2': lambda n: on_disk(n, 'virtio', 'testfs=ext2', 4), 'ide': lambda n: on_disk(n, 'ide', '', 1),
     'usb': lambda n: on_disk(n, 'usb', '', 2),

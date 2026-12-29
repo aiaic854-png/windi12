@@ -266,16 +266,32 @@ int do_truncate(struct inode *i, u64 size)
 	return e;
 }
 
-i64 do_openat(int dirfd, const char *upath, u32 flags, u32 mode)
+static size_t strspn_slash(const char *s)
+{
+	size_t n = 0;
+	while (s[n] == '/')
+		n++;
+	return n;
+}
+
+i64 do_openat(int dirfd, const char *upath, u32 flags, u32 mode, u32 resolve)
 {
 	char *path;
 	int e = path_from_user(&path, upath);
 	if (e)
 		return e;
+	if (resolve & RESOLVE_IN_ROOT && *path == '/') {      // "/" is the directory it starts from
+		size_t cut = strspn_slash(path);
+		memmove(path, path + cut, strlen(path + cut) + 1);
+		if (!*path)
+			memcpy(path, ".", 2);
+	}
 	struct dentry *start = start_dir(dirfd, path, &e), *d = NULL;
 	struct file *f = NULL;
 	if (!start)
 		goto out;
+	current_thread()->resolve = resolve;                  // walk() keeps to it
+	current_thread()->resolve_top = start;
 	if (flags & O_PATH)
 		flags &= O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
 	bool created = false;
@@ -347,6 +363,7 @@ i64 do_openat(int dirfd, const char *upath, u32 flags, u32 mode)
 		tty_maybe_ctty(f);
 	}
 out:
+	current_thread()->resolve = 0;
 	kfree(path);
 	dput(start);
 	dput(d);

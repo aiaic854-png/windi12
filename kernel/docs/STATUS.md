@@ -9,7 +9,8 @@ with files you need.
 | | How it's tested |
 |---|---|
 | Start with BIOS and UEFI, from CD, USB stick and disk | `cd-bios` `cd-uefi` `stick-bios` `stick-uefi` `install-*` |
-| Memory, processes, threads, signals, timers, pipes, sockets, terminals, files, locks: 34 groups of checks, which give the same results on Linux | `tests/basic.c`, part of nearly every test |
+| Memory, processes, threads, signals, timers, pipes, sockets, terminals, files, locks: 35 groups of checks, which give the same results on Linux | `tests/basic.c`, part of nearly every test |
+| Windi's own programs do their work: shell, tar, awk, find, ps, top, nano, disk tools, user accounts ... | `programs` |
 | SATA, NVMe, virtio, IDE and USB disks | `sata` `nvme-1k` `virtio-ext2` `ide` `usb`, each followed by `e2fsck` on another system |
 | Heavy load, meaningless system calls from an ordinary user, no memory left | `hard-4cpu` `hard-2cpu` |
 | Damaged file systems and damaged program files | `damage` |

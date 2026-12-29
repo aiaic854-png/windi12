@@ -183,6 +183,24 @@ static void show_diskstats(struct text *t, struct proc *p, struct thread *th)
 		add(t, "%4u %7u %s %lu 0 %lu 0 %lu 0 %lu 0 0 0 0\n", MAJOR(b->rdev), MINOR(b->rdev), b->name, b->reads, b->read_sectors, b->writes, b->write_sectors);
 }
 
+static void show_vmstat(struct text *t, struct proc *p, struct thread *th)
+{
+	(void)p, (void)th;
+	u64 in = 0, out = 0, faults = 0;
+	for (struct blockdev *b = blockdevs; b; b = b->next) {
+		if (!b->parent) {
+			in += b->read_sectors / 2;
+			out += b->write_sectors / 2;
+		}
+	}
+	struct proc *q;
+	list_for(q, &all_procs, all)
+		faults += q->min_faults;
+	add(t, "nr_free_pages %lu\nnr_anon_pages %lu\nnr_file_pages %lu\nnr_dirty %lu\nnr_slab_unreclaimable %lu\nnr_page_table_pages %lu\n"
+	       "pgpgin %lu\npgpgout %lu\npswpin 0\npswpout 0\npgfault %lu\n",
+	    mem.free, mem.anon, mem.cached, mem.dirty, mem.slab, mem.tables, in, out, faults);
+}
+
 static void show_cmdline(struct text *t, struct proc *p, struct thread *th)
 {
 	extern const char *boot_cmdline(void);
@@ -409,7 +427,7 @@ static ssize_t store_oom(struct proc *p, const char *s, size_t n)
 static const struct entry root_entries[] = {
 	{ "version", 0444, show_version, 0, 0 }, { "uptime", 0444, show_uptime, 0, 0 }, { "loadavg", 0444, show_loadavg, 0, 0 },
 	{ "meminfo", 0444, show_meminfo, 0, 0 }, { "cpuinfo", 0444, show_cpuinfo, 0, 0 }, { "stat", 0444, show_stat, 0, 0 },
-	{ "filesystems", 0444, show_filesystems, 0, 0 }, { "partitions", 0444, show_partitions, 0, 0 }, { "diskstats", 0444, show_diskstats, 0, 0 }, { "disks", 0444, show_disks, 0, 0 },
+	{ "filesystems", 0444, show_filesystems, 0, 0 }, { "partitions", 0444, show_partitions, 0, 0 }, { "diskstats", 0444, show_diskstats, 0, 0 }, { "disks", 0444, show_disks, 0, 0 }, { "vmstat", 0444, show_vmstat, 0, 0 },
 	{ "cmdline", 0444, show_cmdline, 0, 0 }, { "pci", 0444, show_pci, 0, 0 }, { "sysrq-trigger", 0200, 0, store_sysrq, 0 },
 	{ "self", 0777, 0, 0, K_SELF }, { "thread-self", 0777, 0, 0, K_THREAD_SELF }, { "mounts", 0777, 0, 0, K_MOUNTS }, { "sys", 0555, 0, 0, K_DIR }, { 0 },
 };

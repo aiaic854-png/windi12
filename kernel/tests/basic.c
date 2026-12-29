@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <grp.h>
 #include <limits.h>
+#include <linux/openat2.h>
 #include <math.h>
 #include <poll.h>
 #include <pthread.h>
@@ -886,6 +887,29 @@ static void t_proc(void)
 	CHECK(syscall(SYS_getrandom, &r1, 8, 0) == 8 && syscall(SYS_getrandom, &r2, 8, 0) == 8 && r1 != r2);
 }
 
+static int oa2(int d, const char *p, int fl, int rules) { struct open_how h = { .flags = fl, .resolve = rules }; return syscall(SYS_openat2, d, p, &h, sizeof h); }
+static void t_openat2(void)
+{
+	CHECK(mkdir("in", 0755) == 0 && mkdir("in/deep", 0755) == 0 && close(open("in/deep/f", O_CREAT | O_WRONLY, 0644)) == 0 && close(open("out", O_CREAT | O_WRONLY, 0644)) == 0);
+	CHECK(symlink("deep/f", "in/good") == 0 && symlink("../out", "in/bad") == 0 && symlink("/deep/f", "in/abs") == 0);
+	int d = open("in", O_PATH | O_DIRECTORY), f;
+	CHECK(d >= 0 && (f = oa2(d, "bad", O_RDONLY, 0)) >= 0 && close(f) == 0);
+	CHECK((f = oa2(d, "good", O_RDONLY, RESOLVE_BENEATH)) >= 0 && close(f) == 0);
+	CHECK((f = oa2(d, "deep/../deep/f", O_RDONLY, RESOLVE_BENEATH)) >= 0 && close(f) == 0);
+	FAILS(EXDEV, oa2(d, "bad", O_RDONLY, RESOLVE_BENEATH));
+	FAILS(EXDEV, oa2(d, "deep/../../out", O_RDONLY, RESOLVE_BENEATH));
+	FAILS(EXDEV, oa2(d, "/etc/passwd", O_RDONLY, RESOLVE_BENEATH));
+	FAILS(EXDEV, oa2(d, "abs", O_RDONLY, RESOLVE_BENEATH));
+	CHECK((f = oa2(d, "abs", O_RDONLY, RESOLVE_IN_ROOT)) >= 0 && close(f) == 0);
+	CHECK((f = oa2(d, "/../../deep/f", O_RDONLY, RESOLVE_IN_ROOT)) >= 0 && close(f) == 0);
+	FAILS(ENOENT, oa2(d, "bad", O_RDONLY, RESOLVE_IN_ROOT));
+	FAILS(ELOOP, oa2(d, "good", O_RDONLY, RESOLVE_NO_SYMLINKS));
+	FAILS(ELOOP, oa2(AT_FDCWD, "/proc/self/fd/0", O_PATH, RESOLVE_NO_MAGICLINKS));
+	FAILS(EXDEV, oa2(AT_FDCWD, "/proc/version", O_RDONLY, RESOLVE_NO_XDEV));
+	FAILS(EINVAL, oa2(d, "good", O_RDONLY, 1 << 20));
+	close(d);
+}
+
 // ---- sockets and pseudo terminals ----------------------------------------------------------
 
 static int un(struct sockaddr_un *a, const char *name, int abstract)
@@ -1133,7 +1157,7 @@ static void t_pty(void)
 #define T(n) { #n, t_##n }
 static const struct { const char *name; void (*fn)(void); } tests[] = {
 	T(mmap), T(mremap), T(protect), T(cow), T(stack), T(brk), T(filemap), T(fork), T(exec), T(groups), T(stop), T(orphan), T(ids), T(limits),
-	T(threads), T(thread_exit), T(fpu), T(signals), T(altstack), T(restart), T(timers), T(files), T(names), T(dirs), T(big), T(locks), T(pipes), T(socketpair), T(fdpass), T(sockets), T(pty),
+	T(threads), T(thread_exit), T(fpu), T(signals), T(altstack), T(restart), T(timers), T(files), T(names), T(openat2), T(dirs), T(big), T(locks), T(pipes), T(socketpair), T(fdpass), T(sockets), T(pty),
 	T(epoll), T(badptr), T(proc),
 };
 
