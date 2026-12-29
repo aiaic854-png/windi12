@@ -107,7 +107,7 @@ void console_write(const char *s, size_t n);              // letters and escape 
 void console_size(int *cols, int *rows);
 void console_blank(bool blank);
 void console_key(int code, bool down, bool repeat);
-extern struct tty *console_tty;
+extern struct tty *console_tty, *screen_tty;    // /dev/console can be the serial line; the keyboard always belongs to the screen
 struct tty;
 struct tty *tty_new(const char *name, int minor, void (*out)(struct tty *t, const char *s, size_t n));
 void tty_input(struct tty *t, const char *s, size_t n);   // from a keyboard or a line, also in interrupts

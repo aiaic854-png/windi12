@@ -327,12 +327,12 @@ static void csi(char c)
 	case 's': sx = cx, sy = cy; break;
 	case 'u': cx = sx, cy = sy; break;
 	case 'n':
-		if (par[0] == 6 && console_tty)
-			tty_input(console_tty, reply, snprintf(reply, sizeof reply, "\033[%d;%dR", cy + 1, cx + 1));
-		else if (par[0] == 5 && console_tty)
-			tty_input(console_tty, "\033[0n", 4);
+		if (par[0] == 6 && screen_tty)
+			tty_input(screen_tty, reply, snprintf(reply, sizeof reply, "\033[%d;%dR", cy + 1, cx + 1));
+		else if (par[0] == 5 && screen_tty)
+			tty_input(screen_tty, "\033[0n", 4);
 		break;
-	case 'c': if (!par[0] && !question && console_tty) tty_input(console_tty, "\033[?6c", 5); break;
+	case 'c': if (!par[0] && !question && screen_tty) tty_input(screen_tty, "\033[?6c", 5); break;
 	case 'h': case 'l':
 		for (int i = 0; question && i <= npar; i++) {
 			bool on = c == 'h';

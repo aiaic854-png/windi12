@@ -27,7 +27,7 @@ struct tty {
 	void (*out)(struct tty *t, const char *s, size_t n);
 };
 
-struct tty *console_tty;
+struct tty *console_tty, *screen_tty;
 static struct tty *ttys[8];
 static int tty_count;
 static const struct file_ops tty_fops;
@@ -497,7 +497,7 @@ static i64 tty_ioctl(struct file *f, u32 cmd, u64 arg)
 		f->flags = v ? f->flags | O_NONBLOCK : f->flags & ~O_NONBLOCK;
 		return 0;
 	}
-	if (t == console_tty && MAJOR(t->rdev) == 4 && MINOR(t->rdev) < 64) {   // taking over the screen
+	if (t == screen_tty && MAJOR(t->rdev) == 4 && MINOR(t->rdev) < 64) {   // taking over the screen
 		switch (cmd) {
 		case 0x4b3a:                                                    // KDSETMODE
 			t->graphics = arg == 1;
@@ -572,7 +572,7 @@ static void screen_out(struct tty *t, const char *s, size_t n)
 void tty_init(void)
 {
 	int c, r;
-	console_tty = tty_new("tty1", 1, screen_out);
+	console_tty = screen_tty = tty_new("tty1", 1, screen_out);
 	console_size(&c, &r);
 	console_tty->ws.cols = c;
 	console_tty->ws.rows = r;

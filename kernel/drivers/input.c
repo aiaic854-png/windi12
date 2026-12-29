@@ -19,7 +19,7 @@ static bool shift, ctrl, alt, caps, numlock = true;
 
 bool __attribute__((weak)) tty_app_cursor(void) { return false; }
 
-static void type(const char *s) { tty_input(console_tty, s, strlen(s)); }
+static void type(const char *s) { tty_input(screen_tty, s, strlen(s)); }
 
 void console_key(int code, bool down, bool repeat)
 {
@@ -38,7 +38,7 @@ void console_key(int code, bool down, bool repeat)
 			numlock = !numlock;
 		return;
 	}
-	if (!down || !console_tty)
+	if (!down || !screen_tty)
 		return;
 	if (ctrl && alt && code == 111) {                 // Ctrl+Alt+Del
 		if (init_proc)
@@ -100,8 +100,8 @@ void console_key(int code, bool down, bool repeat)
 		return;
 	}
 	if (alt)
-		tty_input(console_tty, "\033", 1);
-	tty_input(console_tty, &c, 1);
+		tty_input(screen_tty, "\033", 1);
+	tty_input(screen_tty, &c, 1);
 }
 
 // ---- events -----------------------------------------------------------------------------
