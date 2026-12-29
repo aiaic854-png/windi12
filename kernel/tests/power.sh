@@ -4,12 +4,13 @@
 mkdir -p /var/power; cd /var/power || exit 1
 if ls | grep -q .; then                    # what was there before the power went out?
   bad=0; n=0
-  for f in f*; do
-    [ -e "$f" ] || continue
-    n=$((n+1)); read -r want name < "$f.sum" 2>/dev/null || { echo "NOSUM $f"; continue; }
+  for f in f*.done; do                     # only these were reported as safe
+    f=${f%.done}
+    [ -e "$f" ] && [ -e "$f.sum" ] || continue             # was just being deleted
+    n=$((n+1)); read -r want name < "$f.sum" || want=nothing
     have=$(md5sum < "$f"); [ "${have%% *}" = "$want" ] || { echo "BAD $f"; bad=$((bad+1)); }
   done
-  echo "CHECKED $n files, $bad damaged; have: $(ls f*.done 2>/dev/null | tr -d 'a-z.' | tr '\n' ' ')"
+  echo "CHECKED $n files, $bad damaged"
   rm -rf /var/power/*
 fi
 i=0
