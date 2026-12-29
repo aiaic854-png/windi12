@@ -183,10 +183,16 @@ static void watchdog(void *arg)
 
 // ---- the cache of a disk ----------------------------------------------------------------
 
-static void bdev_pages_done(struct bio *b)
+// A page can be spread over several requests: the last one reports. "inuse" counts them.
+void bio_pages_done(struct bio *b)
 {
-	for (int i = 0; i < b->npages; i++)
-		pc_end_io(b->pages[i], b->status, b->op == BIO_WRITE);
+	for (int i = 0; i < b->npages; i++) {
+		struct page *p = b->pages[i];
+		if (b->status)
+			p->flags |= PG_ERROR;
+		if (--p->inuse == 0)
+			pc_end_io(p, p->flags & PG_ERROR ? -EIO : 0, b->op == BIO_WRITE);
+	}
 	kfree(b);
 }
 
@@ -194,40 +200,63 @@ static int bdev_transfer(struct mapping *m, struct page **pg, int n, bool write)
 {
 	struct blockdev *d = m->inode->priv;
 	struct bio *b = NULL;
+	u64 next = 0;
 	for (int k = 0; k < n; k++) {
-		u64 s = pg[k]->index * 8;
-		u32 len = s >= d->sectors ? 0 : MIN(d->sectors - s, 8ull) * 512;
-		if (len < PAGE_SIZE && !write)
-			memset((u8 *)page_virt(pg[k]) + len, 0, PAGE_SIZE - len);
-		if (!len) {
-			pc_end_io(pg[k], 0, write);
-			continue;
+		struct page *p = pg[k];
+		u64 s = p->index * 8;
+		u32 count = s >= d->sectors ? 0 : MIN(d->sectors - s, 8ull), mask = write ? p->sectors : 0xff;
+		p->sectors = 0;
+		p->inuse = 1;                             // ours, until everything is on its way
+		p->flags &= ~PG_ERROR;
+		if (count < 8 && !write)
+			memset((u8 *)page_virt(p) + count * 512, 0, PAGE_SIZE - count * 512);
+		u32 unit = d->sector_size / 512;          // a disk with bigger sectors can't write less than one
+		for (u32 q = 0; unit > 1 && q < 8; q += unit)
+			if (mask >> q & ((1u << unit) - 1))
+				mask |= ((1u << unit) - 1) << q;
+		for (u32 q = 0; q < count;) {
+			u32 len = 0;
+			while (q + len < count && mask >> (q + len) & 1)
+				len++;
+			if (!len) {
+				q++;
+				continue;
+			}
+			bool same = b && b->npages && b->pages[b->npages - 1] == p;
+			if (b && (s + q != next || (!same && b->npages == BIO_SEGS) || !bio_add(b, page_to_phys(p) + q * 512, len * 512))) {
+				bio_submit(b);
+				b = NULL;
+			}
+			if (!b) {
+				b = bio_new(d, write ? BIO_WRITE : BIO_READ, s + q);
+				if (!b) {
+					p->flags |= PG_ERROR;
+					break;
+				}
+				b->end = bio_pages_done;
+				bio_add(b, page_to_phys(p) + q * 512, len * 512);
+				same = false;
+			}
+			if (!same) {
+				b->pages[b->npages++] = p;
+				p->inuse++;
+			}
+			q += len;
+			next = s + q;
 		}
-		if (b && (b->npages == BIO_SEGS || !bio_add(b, page_to_phys(pg[k]), len))) {
-			bio_submit(b);
-			b = NULL;
-		} else if (b) {
-			b->pages[b->npages++] = pg[k];
-			continue;
-		}
-		b = bio_new(d, write ? BIO_WRITE : BIO_READ, s);
-		if (!b) {
-			pc_end_io(pg[k], -ENOMEM, write);
-			continue;
-		}
-		b->end = bdev_pages_done;
-		bio_add(b, page_to_phys(pg[k]), len);
-		b->pages[b->npages++] = pg[k];
 	}
 	if (b)
 		bio_submit(b);
+	for (int k = 0; k < n; k++)
+		if (--pg[k]->inuse == 0)
+			pc_end_io(pg[k], pg[k]->flags & PG_ERROR ? -EIO : 0, write);
 	return 0;
 }
 static int bdev_read(struct mapping *m, struct page **pg, int n) { return bdev_transfer(m, pg, n, false); }
 static int bdev_write(struct mapping *m, struct page **pg, int n) { return bdev_transfer(m, pg, n, true); }
 static const struct mapping_ops bdev_map_ops = { .read = bdev_read, .write = bdev_write };
 
-int buf_read(struct blockdev *d, u64 byte, struct buf *b)
+int buf_read(struct blockdev *d, u64 byte, u32 size, struct buf *b)
 {
 	b->page = NULL;
 	if (byte / 512 >= d->sectors)
@@ -240,6 +269,7 @@ int buf_read(struct blockdev *d, u64 byte, struct buf *b)
 	if (IS_ERR(p))
 		return PTR_ERR(p);
 	b->page = p;
+	b->size = size;
 	b->data = (u8 *)page_virt(p) + (byte & (PAGE_SIZE - 1));
 	return 0;
 }
@@ -251,8 +281,39 @@ int buf_fresh(struct blockdev *d, u64 byte, u32 size, struct buf *b)
 	if (IS_ERR(p))
 		return PTR_ERR(p);
 	b->page = p;
+	b->size = size;
 	b->data = (u8 *)page_virt(p) + (byte & (PAGE_SIZE - 1));
 	return 0;
+}
+
+// A block that held file system data gets a new use. An old change that is still waiting to be
+// written must not land on top of the new contents later.
+void buf_forget(struct blockdev *d, u64 byte, u32 size)
+{
+	struct page *p = pc_find(&d->inode->map, byte >> PAGE_SHIFT);
+	u32 at = byte & (PAGE_SIZE - 1);
+	if (!p)
+		return;
+	pc_wait_write(p);
+	p->sectors &= ~((2u << (at + size - 1) / 512) - (1u << at / 512));
+	page_put(p);
+}
+
+// Files have a cache of their own, so what is remembered about the bare disk gets out of date
+// while it is mounted, and the other way round.
+void blockdev_drop_cache(struct blockdev *d)
+{
+	mapping_sync(&d->inode->map, true);
+	mapping_truncate(&d->inode->map, 0);
+}
+
+bool blockdev_mounted(struct blockdev *d)
+{
+	struct super *sb;
+	list_for(sb, &all_supers, all)
+		if (sb->bdev && (sb->bdev == d || sb->bdev->parent == d || sb->bdev == d->parent))
+			return true;
+	return false;
 }
 
 // ---- disks as files ---------------------------------------------------------------------
@@ -281,11 +342,21 @@ static int bdev_open(struct inode *i, struct file *f)
 		return -ENXIO;
 	if (f->flags & O_ACCMODE && d->read_only)
 		return -EROFS;
+	if (f->flags & O_EXCL && blockdev_mounted(d))     // how mke2fs and others make sure it is free
+		return -EBUSY;
 	// every way to this disk leads to the same cache
 	inode_put(f->inode);
 	f->inode = d->inode;
 	inode_get(d->inode);
+	d->opens++;
 	return 0;
+}
+
+static void bdev_release(struct file *f)
+{
+	struct blockdev *d = f->inode->priv;
+	if (--d->opens == 0 && !blockdev_mounted(d))
+		blockdev_drop_cache(d);
 }
 
 static ssize_t bdev_fread(struct file *f, void *user, size_t n, u64 *pos) { return generic_read(f, user, n, pos); }
@@ -325,7 +396,7 @@ static i64 bdev_ioctl(struct file *f, u32 cmd, u64 arg)
 }
 
 const struct file_ops blockdev_fops = {
-	.open = bdev_open, .read = bdev_fread, .write = bdev_fwrite, .seek = generic_seek, .mmap = generic_mmap, .fsync = generic_fsync, .ioctl = bdev_ioctl,
+	.open = bdev_open, .release = bdev_release, .read = bdev_fread, .write = bdev_fwrite, .seek = generic_seek, .mmap = generic_mmap, .fsync = generic_fsync, .ioctl = bdev_ioctl,
 };
 
 // ---- finding partitions -----------------------------------------------------------------
@@ -344,7 +415,6 @@ static struct blockdev *register_dev(struct blockdev *d)
 	mapping_init(&d->inode->map, d->inode, &bdev_map_ops);
 	list_init(&d->queue);
 	list_init(&d->active);
-	list_init(&d->holders);
 	struct blockdev **p = &blockdevs;
 	while (*p)
 		p = &(*p)->next;
@@ -388,7 +458,7 @@ static bool scan_gpt(struct blockdev *d)
 {
 	struct buf b;
 	u32 ss = d->sector_size;
-	if (buf_read(d, ss, &b))
+	if (buf_read(d, ss, 512, &b))
 		return false;
 	const u8 *h = b.data;
 	bool ok = !memcmp(h, "EFI PART", 8);
@@ -399,7 +469,7 @@ static bool scan_gpt(struct blockdev *d)
 		return false;
 	for (u32 i = 0; i < count; i++) {
 		static const u8 none[16];
-		if (buf_read(d, tab + (u64)i * size, &b))
+		if (buf_read(d, tab + (u64)i * size, 128, &b))
 			return true;
 		const u8 *e = b.data;
 		if (memcmp(e, none, 16)) {
@@ -416,7 +486,7 @@ static void scan_mbr(struct blockdev *d)
 {
 	struct buf b;
 	u8 s[512];
-	if (buf_read(d, 0, &b))
+	if (buf_read(d, 0, 512, &b))
 		return;
 	memcpy(s, b.data, 512);
 	buf_put(&b);
@@ -432,7 +502,7 @@ static void scan_mbr(struct blockdev *d)
 			u64 base = rd32(e + 8), at = base;
 			for (int k = 0; k < 60 && at; k++) {
 				u8 x[512];
-				if (buf_read(d, at * 512, &b))
+				if (buf_read(d, at * 512, 512, &b))
 					break;
 				memcpy(x, b.data, 512);
 				buf_put(&b);
@@ -468,7 +538,7 @@ static bool in_use(struct blockdev *d)
 	list_for(sb, &all_supers, all)
 		if (sb->bdev == d)
 			return true;
-	return d->inode->refs > 1;
+	return d->opens > 0;
 }
 
 static void unregister_dev(struct blockdev *d)

@@ -35,7 +35,7 @@ struct entry {
 	ssize_t (*store)(struct proc *p, const char *s, size_t n);
 	int kind;                                         // of links and directories
 };
-enum { K_FILE, K_CWD, K_ROOT, K_EXE, K_SELF, K_THREAD_SELF, K_FD_DIR, K_FD, K_TASK_DIR, K_DIR, K_PID, K_TASK, K_FDINFO_DIR, K_FDINFO };
+enum { K_FILE, K_CWD, K_ROOT, K_EXE, K_SELF, K_THREAD_SELF, K_MOUNTS, K_FD_DIR, K_FD, K_TASK_DIR, K_DIR, K_PID, K_TASK, K_FDINFO_DIR, K_FDINFO };
 
 // what an inode stands for: kind in fs_flags, pid in block[0], fd or tid in block[1], entry in priv
 static struct inode *make(struct super *sb, u32 mode, int kind, int pid, int sub, const struct entry *e);
@@ -403,7 +403,7 @@ static const struct entry root_entries[] = {
 	{ "meminfo", 0444, show_meminfo, 0, 0 }, { "cpuinfo", 0444, show_cpuinfo, 0, 0 }, { "stat", 0444, show_stat, 0, 0 },
 	{ "filesystems", 0444, show_filesystems, 0, 0 }, { "partitions", 0444, show_partitions, 0, 0 }, { "diskstats", 0444, show_diskstats, 0, 0 },
 	{ "cmdline", 0444, show_cmdline, 0, 0 }, { "pci", 0444, show_pci, 0, 0 }, { "sysrq-trigger", 0200, 0, store_sysrq, 0 },
-	{ "self", 0777, 0, 0, K_SELF }, { "thread-self", 0777, 0, 0, K_THREAD_SELF }, { "sys", 0555, 0, 0, K_DIR }, { 0 },
+	{ "self", 0777, 0, 0, K_SELF }, { "thread-self", 0777, 0, 0, K_THREAD_SELF }, { "mounts", 0777, 0, 0, K_MOUNTS }, { "sys", 0555, 0, 0, K_DIR }, { 0 },
 };
 static const struct entry sys_entries[] = { { "kernel", 0555, 0, 0, K_DIR }, { "vm", 0555, 0, 0, K_DIR }, { "fs", 0555, 0, 0, K_DIR }, { 0 } };
 static const struct entry kernel_entries[] = {
@@ -557,7 +557,7 @@ static ssize_t follow_text(struct inode *i, char *buf, size_t n)
 static ssize_t self_text(struct inode *i, char *buf, size_t n)
 {
 	char b[40];
-	int l = i->fs_flags == K_SELF ? snprintf(b, sizeof b, "%d", cur_proc()->pid) : snprintf(b, sizeof b, "%d/task/%d", cur_proc()->pid, current_thread()->tid);
+	int l = i->fs_flags == K_MOUNTS ? snprintf(b, sizeof b, "self/mounts") : i->fs_flags == K_SELF ? snprintf(b, sizeof b, "%d", cur_proc()->pid) : snprintf(b, sizeof b, "%d/task/%d", cur_proc()->pid, current_thread()->tid);
 	l = MIN((size_t)l, n);
 	memcpy(buf, b, l);
 	return l;
@@ -701,7 +701,7 @@ static struct inode *make(struct super *sb, u32 mode, int kind, int pid, int sub
 		i->ops = &proc_dir_ops;
 		i->nlink = 2;
 	} else if (S_ISLNK(mode)) {
-		i->ops = kind == K_SELF || kind == K_THREAD_SELF ? &proc_self_ops : &proc_link_ops;
+		i->ops = kind == K_SELF || kind == K_THREAD_SELF || kind == K_MOUNTS ? &proc_self_ops : &proc_link_ops;
 	} else {
 		i->ops = &proc_file_ops;
 		i->fops = &text_fops;

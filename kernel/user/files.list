@@ -1,0 +1,33 @@
+# What the kernel's own live system takes over from Windi 0.3.0, unchanged. Libraries are
+# found by tools/mkroot.py. Only what is needed to use, install and repair a system.
+
+# shell and basic tools
+/usr/bin/bash
+/usr/bin/sh
+/usr/bin/[
+/usr/bin/{base64,basename,cat,chgrp,chmod,chown,cksum,comm,cp,cut,date,dd,df,dirname,du,echo,env,expr,false,fold,groups,head,hostname,id}
+/usr/bin/{install,join,link,ln,ls,md5sum,mkdir,mkfifo,mknod,mktemp,mv,nice,nl,nohup,nproc,od,paste,pathchk,printenv,printf,pwd,readlink,realpath}
+/usr/bin/{rm,rmdir,seq,sha256sum,shuf,sleep,sort,split,stat,stty,sum,sync,tac,tail,tee,test,timeout,touch,tr,true,truncate,tty,uname,uniq,unlink,wc,who,whoami,yes}
+/usr/bin/{grep,sed,awk,find,xargs,cmp,diff,tar,gzip,gunzip,zcat,nano}
+
+# processes and the system
+/usr/bin/{ps,top,free,uptime,kill,pgrep,pkill,vmstat,w,dmesg,renice,taskset,chrt,ionice,flock,setsid,getopt,more,mountpoint,findmnt,lsblk,prlimit}
+/usr/bin/{mount,umount,su,passwd,login}
+/usr/sbin/{agetty,sulogin}
+/usr/bin/chroot
+
+# disks
+/usr/sbin/{mke2fs,mkfs.ext2,e2fsck,fsck.ext2,dumpe2fs,tune2fs,debugfs,resize2fs,badblocks,e2label,sfdisk,fdisk,blkid,blockdev,wipefs,losetup}
+/usr/bin/{lsattr,chattr}
+
+# terminal descriptions, settings
+/usr/share/terminfo/{l/linux,v/vt100,v/vt220,x/xterm,x/xterm-256color,d/dumb,a/ansi}
+/etc/{nsswitch.conf,ld.so.conf,ld.so.conf.d,mke2fs.conf,nanorc,login.defs,shells,environment,localtime,e2scrub.conf}
+/etc/pam.d
+/etc/security
+/usr/share/zoneinfo/{UTC,Europe/Madrid,America/New_York}
+# sign-in
+/usr/lib/x86_64-linux-gnu/security/{pam_unix.so,pam_deny.so,pam_permit.so,pam_env.so,pam_limits.so,pam_nologin.so,pam_securetty.so,pam_faildelay.so,pam_group.so,pam_rootok.so,pam_wheel.so,pam_mail.so,pam_motd.so,pam_loginuid.so,pam_keyinit.so,pam_selinux.so,pam_systemd.so}
+/usr/sbin/unix_chkpwd
+/usr/lib/x86_64-linux-gnu/{libnss_files.so.2,libnss_compat.so.2}
+/usr/share/nano/{sh.nanorc,c.nanorc}

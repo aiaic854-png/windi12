@@ -709,6 +709,7 @@ struct mm *mm_fork(struct mm *old)
 			} while (va < v->end && va & (2 * MB - 1));
 		}
 	}
+	mm->peak = mm->rss;
 	tlb_flush(old, 0, USER_TOP);                      // the parent has lost its right to write, too
 	return mm;
 fail:

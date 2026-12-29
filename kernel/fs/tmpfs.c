@@ -3,8 +3,8 @@
 #include "dev.h"
 #include "fs.h"
 
-struct tnode { struct list node; struct inode *inode; int len; char name[]; };
-struct tdir { struct list entries; };
+struct tnode { struct list node; struct inode *inode; u64 pos; int len; char name[]; };
+struct tdir { struct list entries; u64 next_pos; };
 static u64 next_ino = 2;
 static const struct inode_ops tmpfs_dir_ops, tmpfs_file_ops, tmpfs_link_ops;
 static const struct file_ops tmpfs_fops = { .read = generic_read, .write = generic_write, .seek = generic_seek, .mmap = generic_mmap, .fsync = generic_fsync };
@@ -32,6 +32,7 @@ static struct inode *new_inode(struct super *sb, u32 mode, u32 rdev)
 			return NULL;
 		}
 		list_init(&d->entries);
+		d->next_pos = 2;
 		i->priv = d;
 		i->ops = &tmpfs_dir_ops;
 		i->nlink = 2;
@@ -71,6 +72,7 @@ static int insert(struct inode *dir, const char *name, int len, struct inode *i)
 	if (!n)
 		return -ENOMEM;
 	n->len = len;
+	n->pos = ((struct tdir *)dir->priv)->next_pos++;     // never used again, so listing survives deletions
 	n->inode = i;
 	memcpy(n->name, name, len);
 	n->name[len] = 0;
@@ -184,14 +186,13 @@ static int tmpfs_rename(struct inode *od, const char *on, int ol, struct inode *
 static int tmpfs_readdir(struct inode *dir, u64 *pos, dir_emit fn, void *arg)
 {
 	struct tnode *n;
-	u64 at = 2;
 	list_for(n, &((struct tdir *)dir->priv)->entries, node) {
-		if (at++ < *pos)
+		if (n->pos < *pos)
 			continue;
-		int e = fn(arg, n->name, n->len, n->inode->ino, n->inode->mode >> 12 & 15, at);
+		int e = fn(arg, n->name, n->len, n->inode->ino, n->inode->mode >> 12 & 15, n->pos + 1);
 		if (e)
 			return e;
-		*pos = at;
+		*pos = n->pos + 1;
 	}
 	return 0;
 }

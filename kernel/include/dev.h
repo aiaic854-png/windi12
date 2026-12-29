@@ -56,7 +56,7 @@ struct blockdev {
 	void *priv;
 	struct list queue, active;            // waiting, being worked on
 	struct inode *inode;                  // its contents as a file, also the cache of file system data
-	struct list holders;
+	int opens;
 	int part_no;
 	u8 part_type[16], part_uuid[16];
 	u64 reads, writes, read_sectors, write_sectors;
@@ -79,10 +79,14 @@ int blockdev_flush_all(void);
 void block_init(void);
 
 // file system data through the cache of the disk
-struct buf { struct page *page; void *data; };
-int buf_read(struct blockdev *d, u64 byte, struct buf *b);              // the block must not cross a page
+struct buf { struct page *page; void *data; u32 size; };
+int buf_read(struct blockdev *d, u64 byte, u32 size, struct buf *b);    // must not cross a page
 int buf_fresh(struct blockdev *d, u64 byte, u32 size, struct buf *b);   // about to be overwritten completely
-static inline void buf_dirty(struct buf *b) { pc_dirty(b->page); }
+static inline void buf_dirty(struct buf *b) { pc_dirty_range(b->page, (u64)b->data & (PAGE_SIZE - 1), b->size); }
+void buf_forget(struct blockdev *d, u64 byte, u32 size);                // the block is about to hold something else
+void blockdev_drop_cache(struct blockdev *d);
+bool blockdev_mounted(struct blockdev *d);
+void bio_pages_done(struct bio *b);                                     // end() for pages counted in "inuse"
 static inline void buf_put(struct buf *b) { if (b->page) page_put(b->page); b->page = NULL; }
 
 // ---- input ------------------------------------------------------------------------------

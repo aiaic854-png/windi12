@@ -341,7 +341,7 @@ i64 do_openat(int dirfd, const char *upath, u32 flags, u32 mode)
 	if (!e && flags & O_TRUNC && S_ISREG(i->mode) && !created && i->size)
 		e = do_truncate(i, 0);
 	if (!e)
-		e = file_open(d, flags & ~(O_CREAT | O_EXCL | O_TRUNC | O_CLOEXEC | O_NOCTTY), &f);
+		e = file_open(d, flags & ~(O_CREAT | O_TRUNC | O_CLOEXEC | O_NOCTTY | (flags & O_CREAT ? O_EXCL : 0)), &f);
 	if (!e && S_ISCHR(i->mode) && !(flags & O_NOCTTY)) {
 		extern void tty_maybe_ctty(struct file *f);
 		tty_maybe_ctty(f);
@@ -455,7 +455,7 @@ ssize_t generic_write(struct file *f, const void *user, size_t n, u64 *pos)
 			i->size = *pos;
 			inode_dirty(i);
 		}
-		pc_dirty(p);
+		pc_dirty_range(p, at, part);
 		page_put(p);
 		if (mem.dirty > mem.total / 4) {                  // write no faster than the disk can take it
 			mutex_unlock(&i->lock);

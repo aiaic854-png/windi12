@@ -75,7 +75,7 @@ static int block_read(struct ext2 *fs, u32 b, struct buf *out)
 {
 	if (b < fs->s.first_data || b >= fs->s.blocks)
 		return damaged(fs->sb, "a block number is impossible", b);
-	return buf_read(fs->bdev, (u64)b * fs->bs, out);
+	return buf_read(fs->bdev, (u64)b * fs->bs, fs->bs, out);
 }
 
 // ---- handing out blocks and inodes ------------------------------------------------------
@@ -140,6 +140,8 @@ static int alloc_block(struct inode *i, u32 goal, u32 *out)
 	}
 out:
 	mutex_unlock(&fs->alloc);
+	if (!e)
+		buf_forget(fs->bdev, (u64)*out * fs->bs, fs->bs);
 	return e;
 }
 
@@ -350,19 +352,6 @@ static int bmap(struct inode *i, u32 n, bool create, u32 *out)
 
 // ---- pages of files ---------------------------------------------------------------------
 
-static void pages_done(struct bio *b)
-{
-	for (int i = 0; i < b->npages; i++) {
-		struct page *p = b->pages[i];
-		// a page can be spread over several requests: the last one reports
-		if (b->status)
-			p->flags |= PG_ERROR;
-		if (--p->inuse == 0)
-			pc_end_io(p, p->flags & PG_ERROR ? -EIO : 0, b->op == BIO_WRITE);
-	}
-	kfree(b);
-}
-
 static int transfer(struct mapping *m, struct page **pg, int n, bool write)
 {
 	struct inode *i = m->inode;
@@ -406,7 +395,7 @@ static int transfer(struct mapping *m, struct page **pg, int n, bool write)
 					p->flags |= PG_ERROR;
 					break;
 				}
-				b->end = pages_done;
+				b->end = bio_pages_done;
 				bio_add(b, phys, fs->bs);
 				same_page = false;
 			}
@@ -535,7 +524,7 @@ static int ext2_truncate(struct inode *i, u64 size)
 static int inode_block(struct ext2 *fs, u32 ino, struct buf *b)
 {
 	u32 g = (ino - 1) / fs->s.inodes_per_group, k = (ino - 1) % fs->s.inodes_per_group;
-	return buf_read(fs->bdev, (u64)fs->g[g].inode_table * fs->bs + (u64)k * fs->ino_size, b);
+	return buf_read(fs->bdev, (u64)fs->g[g].inode_table * fs->bs + (u64)k * fs->ino_size, fs->ino_size, b);
 }
 
 static u32 extra_time(struct time t) { return t.nsec << 2 | (t.sec >> 32 & 3); }
@@ -1117,7 +1106,7 @@ static int ext2_sync(struct super *sb)
 		if (!fs->g_dirty[g])
 			continue;
 		struct buf b;
-		if (buf_read(fs->bdev, (u64)(fs->s.first_data + 1) * fs->bs + (u64)g * fs->desc_size, &b))
+		if (buf_read(fs->bdev, (u64)(fs->s.first_data + 1) * fs->bs + (u64)g * fs->desc_size, sizeof fs->g[g], &b))
 			return -EIO;
 		fs->g_dirty[g] = false;
 		memcpy(b.data, &fs->g[g], sizeof fs->g[g]);
@@ -1126,7 +1115,7 @@ static int ext2_sync(struct super *sb)
 	}
 	if (fs->s_dirty) {
 		struct buf b;
-		if (buf_read(fs->bdev, 1024, &b))
+		if (buf_read(fs->bdev, 1024, 1024, &b))
 			return -EIO;
 		fs->s_dirty = false;
 		fs->s.wtime = wall_ns() / NSEC;
@@ -1185,7 +1174,7 @@ static int ext2_mount(struct super *sb, const char *opts)
 	fs->sb = sb;
 	fs->bdev = sb->bdev;
 	mutex_init(&fs->alloc);
-	if ((e = buf_read(sb->bdev, 1024, &b)))
+	if ((e = buf_read(sb->bdev, 1024, 1024, &b)))
 		goto fail;
 	memcpy(&fs->s, b.data, sizeof fs->s);
 	buf_put(&b);
@@ -1219,7 +1208,7 @@ static int ext2_mount(struct super *sb, const char *opts)
 	if (!fs->g || !fs->g_dirty)
 		goto fail;
 	for (u32 g = 0; g < fs->groups; g++) {
-		if ((e = buf_read(sb->bdev, (u64)(s->first_data + 1) * fs->bs + (u64)g * fs->desc_size, &b)))
+		if ((e = buf_read(sb->bdev, (u64)(s->first_data + 1) * fs->bs + (u64)g * fs->desc_size, sizeof fs->g[g], &b)))
 			goto fail;
 		memcpy(&fs->g[g], b.data, sizeof fs->g[g]);
 		buf_put(&b);
@@ -1268,7 +1257,7 @@ struct blockdev *ext2_find_uuid(const u8 *uuid)
 		return NULL;
 	for (struct blockdev *d = blockdevs; d; d = d->next) {
 		struct buf b;
-		if (d->sectors < 8 || buf_read(d, 1024, &b))
+		if (d->sectors < 8 || buf_read(d, 1024, 1024, &b))
 			continue;
 		struct ext2_super *s = b.data;
 		bool same = s->magic == 0xef53 && !memcmp(s->uuid, uuid, 16);

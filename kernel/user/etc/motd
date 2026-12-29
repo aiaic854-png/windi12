@@ -1,0 +1,7 @@
+
+Windi, running on its own kernel. This is an experimental version for developers:
+text only, no network yet. Everything here runs from memory until you install it.
+
+  windi-install   put this system on a disk (it asks before it changes anything)
+  poweroff        switch off        reboot   start again
+

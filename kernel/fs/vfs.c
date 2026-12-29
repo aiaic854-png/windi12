@@ -839,6 +839,8 @@ int do_mount(const char *source, struct dentry *at, const char *type, u32 flags,
 			sb->dev = sb->bdev->rdev;
 			if (sb->bdev->read_only)
 				sb->flags |= MS_RDONLY;
+			if (!sb->bdev->opens)
+				blockdev_drop_cache(sb->bdev);
 		}
 	}
 	if (!e)
@@ -905,7 +907,7 @@ again:
 	if (sb->ops->unmount)
 		sb->ops->unmount(sb);
 	if (sb->bdev) {
-		mapping_sync(&sb->bdev->inode->map, true);
+		blockdev_drop_cache(sb->bdev);
 		blockdev_flush(sb->bdev);
 	}
 	while (!list_empty(&sb->inodes)) {

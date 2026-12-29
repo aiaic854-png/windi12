@@ -1,0 +1,22 @@
+#!/bin/bash
+# Builds the file tree of the live system in build/root: programs from a finished Windi
+# system, our init and settings, and the tests.
+#   tools/build-system.sh WINDI_ROOT
+set -euo pipefail
+cd "$(dirname "$0")/.."
+src="${1:?path of a finished Windi system}" root=build/root
+rm -rf build/root
+python3 tools/mkroot.py "$src" user/files.list $root
+cp user/etc/* $root/etc/
+gcc -static -Os -Wall -Wextra -Wno-unused-result -s -o $root/usr/sbin/init user/init.c
+for n in poweroff reboot halt; do ln -f $root/usr/sbin/init $root/usr/sbin/$n; done
+ln -sf /proc/mounts $root/etc/mtab
+[ ! -e user/windi-install ] || install -m755 user/windi-install $root/usr/sbin/windi-install
+mkdir -p $root/tests
+for t in tests/*.c; do [ ! -e "$t" ] || gcc -static -O1 -Wall -pthread -o "$root/tests/$(basename "$t" .c)" "$t" -lm; done
+for t in tests/*.sh; do [ ! -e "$t" ] || install -m755 "$t" $root/tests/; done
+# rights and owners that the archive tool can't see in a tree built by an ordinary user
+{ echo "etc/shadow 640 0 0"; echo "root 700 0 0"; echo "tmp 1777 0 0"; echo "var/tmp 1777 0 0"
+  for f in $(cd $root && find usr/bin usr/sbin -perm -4000 -type f); do echo "$f 4755 0 0"; done
+} > build/root.spec
+python3 tools/mkinitrd.py $root build/initrd.img build/root.spec

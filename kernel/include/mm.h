@@ -14,6 +14,7 @@ struct page {
 	u64 index;                            // page cache: position in the file; slab: first free object
 	u32 inuse;                            // slab: objects handed out
 	u8 order;
+	u8 sectors;                           // cache of a disk: which 512 byte pieces have changed
 };
 enum {
 	PG_FREE = 1, PG_SLAB = 2, PG_LARGE = 4,
@@ -59,9 +60,11 @@ struct page *pc_find(struct mapping *m, u64 index);                     // in me
 struct page *pc_get(struct mapping *m, u64 index, bool fresh);          // read it if needed; ERR_PTR on error
 bool radix_has(struct mapping *m, u64 index);
 void pc_readahead(struct mapping *m, u64 index, int n, u64 limit);
-void pc_dirty(struct page *p);
+void pc_dirty_range(struct page *p, u32 at, u32 len);
+static inline void pc_dirty(struct page *p) { pc_dirty_range(p, 0, PAGE_SIZE); }
 void pc_end_io(struct page *p, int status, bool write);                 // called by drivers, also from interrupts
 int pc_wait(struct page *p);
+void pc_wait_write(struct page *p);
 int mapping_sync(struct mapping *m, bool wait);
 void mapping_truncate(struct mapping *m, u64 size);
 void mapping_free(struct mapping *m);

@@ -147,6 +147,7 @@ static struct page *add_page(struct mapping *m, u64 i, u32 flags, int gfp)
 	p->mapping = m;
 	p->index = i;
 	p->flags = flags;
+	p->sectors = 0;
 	if (radix_put(&m->tree, i, p)) {
 		p->flags = 0;
 		page_put(p);
@@ -175,9 +176,11 @@ static void drop_page(struct page *p)                     // the tree's referenc
 	page_put(p);
 }
 
-void pc_dirty(struct page *p)
+void pc_dirty_range(struct page *p, u32 at, u32 len)
 {
 	struct mapping *m = p->mapping;
+	if (len)
+		p->sectors |= (2u << (at + len - 1) / 512) - (1u << at / 512);
 	if (!m || !m->ops || p->flags & PG_DIRTY)     // files in memory are never "written back"
 		return;
 	p->flags |= PG_DIRTY;
@@ -211,6 +214,8 @@ int pc_wait(struct page *p)
 	wait_event(wait_of(p), !(p->flags & PG_LOCKED));
 	return p->flags & PG_UPTODATE ? 0 : -EIO;
 }
+
+void pc_wait_write(struct page *p) { wait_event(wait_of(p), !(p->flags & PG_WRITEBACK)); }
 
 struct page *pc_get(struct mapping *m, u64 i, bool fresh)
 {
