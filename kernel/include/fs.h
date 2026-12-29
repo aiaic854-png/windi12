@@ -40,6 +40,7 @@ struct inode {
 	struct mutex lock;                    // contents of a directory, or the size of a file
 	struct list hash, lru;
 	bool dirty, dead;
+	bool in_journal;                      // the journal holds a reference
 	bool fleeting;                        // don't remember its name when nobody uses it
 	u32 writers, deny_write;              // running programs can't be written to
 	void *priv;
@@ -47,6 +48,7 @@ struct inode {
 	struct list locks;                    // advisory locks
 	struct waitq lock_wait;
 	u32 fs_flags;
+	struct list orphan;                   // no name any more, but still open
 	union { u32 block[15]; char *link; u64 data; };
 };
 
@@ -114,6 +116,8 @@ struct fs_type {
 };
 struct super_ops {
 	int (*sync)(struct super *sb);                       // super block and other bookkeeping
+	int (*commit)(struct super *sb);                     // has a journal: everything up to now; -EOPNOTSUPP: has none
+	int (*remount)(struct super *sb, bool writable);
 	int (*write_inode)(struct inode *ino);
 	void (*delete_inode)(struct inode *ino);             // last link and last user are gone
 	void (*drop_inode)(struct inode *ino);               // leaves memory
@@ -129,7 +133,8 @@ struct super {
 	struct blockdev *bdev;
 	struct dentry *root, *point;          // point: the directory it covers
 	u32 flags, dev;
-	int inode_count, users;
+	bool journaled;
+	int inode_count, users, inodes_dirty;
 	char source[64];
 	void *priv;
 	struct list hash[64];
@@ -193,7 +198,7 @@ u32 file_poll(struct file *f, struct polltable *pt);
 void fs_register(struct fs_type *t);
 int do_mount(const char *source, struct dentry *at, const char *type, u32 flags, const char *opts);
 int do_umount(struct dentry *d, int flags);
-void super_writeback(void);
+void super_writeback(bool all);
 extern struct list all_supers;
 extern struct dentry *root_dentry;
 void vfs_init(void);

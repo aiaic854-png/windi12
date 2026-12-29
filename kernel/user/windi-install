@@ -55,9 +55,9 @@ X
 [ -b "${p}3" ] || die "the new partitions did not appear"
 
 echo "2/5 Making the file system"
-mke2fs -q -F -t ext2 -L Windi "${p}3"
+mke2fs -q -F -t ext3 -L Windi "${p}3"
 mkdir -p /mnt/target
-mount -t ext2 "${p}3" /mnt/target
+mount -t ext3 "${p}3" /mnt/target
 trap 'umount /mnt/target 2>/dev/null || true' EXIT
 
 echo "3/5 Copying the system"
@@ -70,7 +70,7 @@ echo "${WINDI_CMDLINE:-}" > /mnt/target/boot/cmdline.txt
 echo "4/5 Settings"
 date > /mnt/target/etc/windi-installed
 printf '\nWindi, running on its own kernel (experimental: text only, no network yet).\n\n' > /mnt/target/etc/motd
-echo "${p}3 / ext2 noatime 0 1" >> /mnt/target/etc/fstab
+echo "${p}3 / ext3 noatime 0 1" >> /mnt/target/etc/fstab
 chroot /mnt/target /usr/sbin/useradd -m -s /usr/bin/bash "$user"
 printf '%s:%s\nroot:%s\n' "$user" "$password" "$password" | chroot /mnt/target /usr/sbin/chpasswd
 

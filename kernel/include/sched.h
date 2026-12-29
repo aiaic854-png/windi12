@@ -75,7 +75,7 @@ struct thread {
 	struct list run;                      // in the queue of runnable threads
 	int state;
 	bool pending_kill, on_queue, kernel_only;
-	int tid, cpu, in_irq, mutexes;
+	int tid, cpu, in_irq, mutexes, jdepth;
 	struct proc *proc;                    // NULL for idle threads
 	struct list in_proc, in_hash, all;
 	char name[16];

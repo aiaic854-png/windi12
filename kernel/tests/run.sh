@@ -8,9 +8,10 @@ step() { if "$@"; then echo "ok   $*"; else echo "FAIL $* ($?)"; fails=$((fails+
 if grep -qw testdisk /proc/cmdline; then
   disk=$(awk 'NR>2 && $4 !~ /[0-9]$|p[0-9]+$/ || $4 ~ /n[0-9]+$/ {print $4; exit}' /proc/partitions)
   bs=$(grep -o 'testbs=[0-9]*' /proc/cmdline); bs=${bs#*=}
-  echo "disk: $disk, block size ${bs:-4096}"
-  step mke2fs -q -F -b "${bs:-4096}" -L TEST "/dev/$disk"
-  step mount -t ext2 "/dev/$disk" /mnt
+  fs=$(grep -o 'testfs=[a-z0-9]*' /proc/cmdline); fs=${fs#*=}; fs=${fs:-ext3}
+  echo "disk: $disk, $fs, block size ${bs:-4096}"
+  step mke2fs -q -F -t "$fs" -b "${bs:-4096}" -L TEST "/dev/$disk"
+  step mount -t "$fs" "/dev/$disk" /mnt
   TEST_DIR=/mnt /tests/basic files names dirs big filemap locks pipes ids limits cow || fails=$((fails+$?))
   # leave something behind that can be compared later
   step cp -a /usr/bin /mnt/copy

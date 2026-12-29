@@ -307,7 +307,7 @@ static void mount_root(void)
 		if (!b)
 			panic("the disk Windi was started from has disappeared (no driver for it?)");
 		// read only: init checks it first and then makes it writable
-		e = do_mount(b->name, NULL, "ext2", MS_RDONLY, "");
+		e = do_mount(b->name, NULL, "ext3", MS_RDONLY, "");
 		if (e)
 			panic("the file system on %s can't be used (%d)", b->name, e);
 	}

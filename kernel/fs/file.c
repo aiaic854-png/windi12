@@ -437,6 +437,8 @@ ssize_t generic_write(struct file *f, const void *user, size_t n, u64 *pos)
 			e = PTR_ERR(p);
 			break;
 		}
+		if (m->ops && m->ops->begin)              // new blocks and the new size: both or neither
+			m->ops->begin(m);
 		if (m->ops && m->ops->make_room)
 			e = m->ops->make_room(m, *pos, *pos + part);
 		if (!e)
@@ -444,6 +446,8 @@ ssize_t generic_write(struct file *f, const void *user, size_t n, u64 *pos)
 		if (e) {
 			if (whole && !(p->flags & PG_DIRTY) && *pos - at < i->size)
 				p->flags &= ~PG_UPTODATE, p->flags |= PG_ERROR;     // half filled: read it again
+			if (m->ops && m->ops->end)
+				m->ops->end(m);
 			page_put(p);
 			break;
 		}
@@ -456,6 +460,8 @@ ssize_t generic_write(struct file *f, const void *user, size_t n, u64 *pos)
 			inode_dirty(i);
 		}
 		pc_dirty_range(p, at, part);
+		if (m->ops && m->ops->end)
+			m->ops->end(m);
 		page_put(p);
 		if (mem.dirty > mem.total / 4) {                  // write no faster than the disk can take it
 			mutex_unlock(&i->lock);
@@ -509,7 +515,14 @@ int generic_fsync(struct file *f, bool data_only)
 {
 	struct inode *i = f->inode;
 	(void)data_only;
-	int e = mapping_sync(&i->map, true), e2 = inode_sync(i);
+	int e = mapping_sync(&i->map, true), e2 = 0;
+	if (i->sb && i->sb->journaled) {
+		e2 = i->sb->flags & MS_RDONLY ? 0 : i->sb->ops->commit(i->sb);
+		if (!e2)
+			e2 = blockdev_flush(i->sb->bdev);
+		return e ? e : e2;
+	}
+	e2 = inode_sync(i);
 	if (i->sb && i->sb->bdev) {
 		int e3 = mapping_sync(&i->sb->bdev->inode->map, true), e4 = blockdev_flush(i->sb->bdev);
 		e2 = e2 ? e2 : e3 ? e3 : e4;

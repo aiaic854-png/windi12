@@ -43,6 +43,8 @@ struct mapping;
 struct mapping_ops {
 	int (*read)(struct mapping *m, struct page **pg, int n);        // starts reading n neighbouring pages
 	int (*write)(struct mapping *m, struct page **pg, int n);       // starts writing them
+	void (*begin)(struct mapping *m);                               // the next changes belong together
+	void (*end)(struct mapping *m);
 	int (*make_room)(struct mapping *m, u64 from, u64 to);          // these bytes are about to be written, maybe to a hole
 };
 struct radix { void *root; int height; };

@@ -143,7 +143,7 @@ static int ext2_open(struct volume *v)
 	u8 b[1024];
 	if (vread(v, 1024, b, sizeof b) || b[56] != 0x53 || b[57] != 0xef)
 		return -1;
-	if (le32(b + 96) & ~0x2u)                                  // anything but "filetype" is ext4
+	if (le32(b + 96) & ~0x6u)                                  // more than "filetype" and "has a journal in use" is ext4
 		return -1;
 	v->type = VOL_EXT2;
 	v->block_size = 1024u << le32(b + 24);

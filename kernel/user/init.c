@@ -94,7 +94,7 @@ static void check_root(void)
 			break;
 	if (f)
 		fclose(f);
-	if (strcmp(type, "ext2") && strcmp(type, "ext4"))
+	if (strncmp(type, "ext", 3))
 		return;                                   // the live system runs from memory
 	say("Checking the disk %s\n", dev);
 	char *argv[] = { "/usr/sbin/e2fsck", "-p", dev, NULL };

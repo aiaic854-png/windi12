@@ -21,13 +21,16 @@ struct bio *bio_new(struct blockdev *d, int op, u64 sector)
 
 bool bio_add(struct bio *b, u64 phys, u32 len)
 {
-	u32 max = b->bdev->parent ? b->bdev->parent->max_bytes : b->bdev->max_bytes;
-	if (b->bytes + len > max)
+	struct blockdev *d = b->bdev->parent ? b->bdev->parent : b->bdev;
+	if (b->bytes + len > d->max_bytes)
 		return false;
 	if (b->nseg && b->seg[b->nseg - 1].phys + b->seg[b->nseg - 1].len == phys && phys & 0xffff) {     // no piece crosses 64 KB
 		b->seg[b->nseg - 1].len += len;
 	} else {
 		if (b->nseg == BIO_SEGS)
+			return false;
+		u64 end = b->nseg ? b->seg[b->nseg - 1].phys + b->seg[b->nseg - 1].len : 0;
+		if (d->whole_pages && b->nseg && (end | phys) & (PAGE_SIZE - 1))
 			return false;
 		b->seg[b->nseg].phys = phys;
 		b->seg[b->nseg++].len = len;
@@ -115,8 +118,6 @@ int bio_wait(struct bio *b)
 	kfree(b);
 	return s;
 }
-
-void bio_plug_flush(void) {}
 
 int blockdev_rw(struct blockdev *d, int op, u64 sector, void *buf, u32 bytes)
 {

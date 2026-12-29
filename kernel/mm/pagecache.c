@@ -361,8 +361,7 @@ static void flusher(void *arg)
 			if (ino)
 				inode_put(ino);
 		}
-		super_writeback();
-		bio_plug_flush();
+		super_writeback(false);
 	}
 }
 
@@ -370,7 +369,7 @@ int sync_everything(void)
 {
 	int err = 0;
 	for (int pass = 0; pass < 2; pass++) {            // writing files changes file system data
-		super_writeback();
+		super_writeback(true);
 		int n = 0;                                // each file once: others may go on writing
 		struct mapping *m;
 		list_for(m, &dirty_maps, dirty_node)

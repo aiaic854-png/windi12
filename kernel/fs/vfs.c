@@ -44,6 +44,7 @@ struct inode *inode_new(struct super *sb, u64 ino)
 	list_init(&i->locks);
 	list_init(&i->lru);
 	list_init(&i->hash);
+	list_init(&i->orphan);
 	mapping_init(&i->map, i, NULL);
 	if (sb) {
 		list_add(&sb->hash[ino & 63], &i->hash);
@@ -58,6 +59,7 @@ void inode_dirty(struct inode *i)
 	if (!i->dirty && i->sb && i->sb->ops && i->sb->ops->write_inode && !(i->sb->flags & MS_RDONLY)) {
 		i->dirty = true;
 		dirty_inodes++;
+		i->sb->inodes_dirty++;
 	}
 }
 
@@ -67,6 +69,7 @@ int inode_sync(struct inode *i)
 		return 0;
 	i->dirty = false;
 	dirty_inodes--;
+	i->sb->inodes_dirty--;
 	return i->sb->ops->write_inode(i);
 }
 
@@ -92,6 +95,7 @@ void inode_put(struct inode *i)
 	if (i->dirty) {
 		i->dirty = false;
 		dirty_inodes--;
+		i->sb->inodes_dirty--;
 	}
 	if (!i->nlink && ops && ops->delete_inode)
 		ops->delete_inode(i);
@@ -787,19 +791,21 @@ int do_mount(const char *source, struct dentry *at, const char *type, u32 flags,
 		if (sb->root != at)
 			return -EINVAL;
 		if (flags & MS_RDONLY && !(sb->flags & MS_RDONLY)) {
-			struct thread *th;
-			(void)th;
 			sync_everything();
+			int e = sb->ops->remount ? sb->ops->remount(sb, false) : 0;
+			if (e)
+				return e;
 			sb->flags |= MS_RDONLY;
-			if (sb->ops->sync)
-				sb->ops->sync(sb);        // marks it as cleanly unmounted
 			sync_everything();
 		} else if (!(flags & MS_RDONLY) && sb->flags & MS_RDONLY) {
 			if (sb->bdev && sb->bdev->read_only)
 				return -EROFS;
 			sb->flags &= ~MS_RDONLY;
-			if (sb->ops->sync)
-				sb->ops->sync(sb);
+			int e = sb->ops->remount ? sb->ops->remount(sb, true) : 0;
+			if (e) {
+				sb->flags |= MS_RDONLY;
+				return e;
+			}
 		}
 		u32 keep = MS_NOSUID | MS_NODEV | MS_NOEXEC | MS_NOATIME;
 		sb->flags = (sb->flags & ~keep) | (flags & keep);
@@ -923,12 +929,19 @@ again:
 	return 0;
 }
 
-void super_writeback(void)
+void super_writeback(bool all)
 {
 	struct super *sb;
 	list_for(sb, &all_supers, all) {
 		struct inode *i;
 		sb->users++;                              // unmounting waits for us
+		if (sb->ops->commit && !(sb->flags & MS_RDONLY)) {
+			int e = all ? sb->ops->commit(sb) : 0;    // otherwise the journal has a clock of its own
+			if (e != -EOPNOTSUPP && (e || all || sb->journaled)) {
+				sb->users--;
+				continue;
+			}
+		}
 	again:
 		list_for(i, &sb->inodes, lru) {
 			if (i->dirty && i->refs) {

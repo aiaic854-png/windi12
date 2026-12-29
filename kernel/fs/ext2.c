@@ -1,8 +1,9 @@
-// ext2: files that are still there after switching off. The format is the one Linux and
-// e2fsck know, so a disk written by Windi can be checked and read anywhere. File systems
-// that were made as ext3 or ext4 can be read as long as they use nothing newer than extents.
+// ext2 and ext3: files that are still there after switching off. The format is the one Linux
+// and e2fsck know, so a disk written by Windi can be checked and read anywhere. ext3 is ext2
+// with a journal (journal.c). ext4 can be read as long as it uses nothing newer than extents.
 #include "dev.h"
 #include "fs.h"
+#include "journal.h"
 
 struct ext2_super {
 	u32 inodes, blocks, reserved, free_blocks, free_inodes, first_data, log_block, log_frag, blocks_per_group, frags_per_group,
@@ -37,6 +38,7 @@ struct ext2_inode {
 } PACKED;
 struct ext2_dirent { u32 ino; u16 len; u8 name_len, type; char name[]; } PACKED;
 
+enum { COMPAT_JOURNAL = 4 };
 enum { INCOMPAT_FILETYPE = 2, INCOMPAT_RECOVER = 4, INCOMPAT_EXTENTS = 0x40, INCOMPAT_64BIT = 0x80, INCOMPAT_FLEX_BG = 0x200 };
 enum { RO_SPARSE = 1, RO_LARGE = 2 };
 enum { FL_IMMUTABLE = 0x10, FL_APPEND = 0x20, FL_INDEX = 0x1000, FL_EXTENTS = 0x80000 };
@@ -49,7 +51,8 @@ struct ext2 {
 	struct ext2_group *g;
 	bool *g_dirty, s_dirty, was_clean;
 	struct mutex alloc;                               // bitmaps and counters
-	u32 last_group;
+	struct journal *j, *journal;                      // j: in use, journal: there, but not in use while read only
+	struct list orphans;                              // files without a name that are still open
 };
 #define FS(i) ((struct ext2 *)(i)->sb->priv)
 
@@ -57,15 +60,15 @@ static const struct inode_ops ext2_dir_ops, ext2_file_ops, ext2_link_ops;
 static const struct mapping_ops ext2_map_ops;
 static const struct file_ops ext2_fops = { .read = generic_read, .write = generic_write, .seek = generic_seek, .mmap = generic_mmap, .fsync = generic_fsync };
 
+static int super_now(struct ext2 *fs);
+
 static int damaged(struct super *sb, const char *what, u64 n)
 {
 	struct ext2 *fs = sb->priv;
 	kprintf("ext2 on %s: %s (%lu); from now on it is only read. Run e2fsck on it.\n", sb->bdev->name, what, n);
 	if (!(sb->flags & MS_RDONLY)) {
 		fs->s.state |= 2;                         // tells e2fsck to look closely
-		fs->s_dirty = true;
-		if (sb->ops->sync)
-			sb->ops->sync(sb);
+		super_now(fs);
 	}
 	sb->flags |= MS_RDONLY;
 	return -EUCLEAN;
@@ -76,6 +79,84 @@ static int block_read(struct ext2 *fs, u32 b, struct buf *out)
 	if (b < fs->s.first_data || b >= fs->s.blocks)
 		return damaged(fs->sb, "a block number is impossible", b);
 	return buf_read(fs->bdev, (u64)b * fs->bs, fs->bs, out);
+}
+
+// ---- changes to the structure -----------------------------------------------------------
+// With a journal they are collected there, otherwise they go to the cache of the disk.
+
+static void begin(struct ext2 *fs) { if (fs->j) jbegin(); }
+static void end(struct ext2 *fs) { if (fs->j) jend(); }
+
+static void mark(struct ext2 *fs, struct buf *b, u32 blk)
+{
+	if (fs->j)
+		jdirty(fs->j, b->page, ((u64)b->data & (PAGE_SIZE - 1)) & ~(fs->bs - 1), blk);
+	else
+		buf_dirty(b);
+}
+
+static int bmap(struct inode *i, u32 n, bool create, u32 *out);
+
+static void mark_dir(struct inode *dir, struct page *p, const void *where)
+{
+	struct ext2 *fs = FS(dir);
+	u32 at = ((u64)where & (PAGE_SIZE - 1)) & ~(fs->bs - 1), blk;
+	if (!fs->j) {
+		pc_dirty(p);
+		return;
+	}
+	if (bmap(dir, ((p->index << PAGE_SHIFT) + at) / fs->bs, false, &blk) || !blk) {
+		damaged(dir->sb, "a directory has a hole", dir->ino);
+		return;
+	}
+	jkeep(fs->j, dir);
+	jdirty(fs->j, p, at, blk);
+}
+
+// The super block, at once and past the journal: for the marks that say what state the rest is in.
+static int super_now(struct ext2 *fs)
+{
+	struct buf b;
+	int e = buf_read(fs->bdev, 0, PAGE_SIZE, &b);
+	if (e)
+		return e;
+	fs->s.wtime = wall_ns() / NSEC;
+	memcpy((u8 *)b.data + 1024, &fs->s, sizeof fs->s);
+	e = blockdev_rw(fs->bdev, BIO_WRITE, 0, b.data, PAGE_SIZE);
+	buf_put(&b);
+	return e ? e : blockdev_flush(fs->bdev);
+}
+
+// Files whose last name is gone while they are open are on a list on the disk, so that their
+// space comes back even if the power fails before they are closed.
+static void orphan_add(struct inode *i)
+{
+	struct ext2 *fs = FS(i);
+	if (!fs->j || i->nlink || !list_empty(&i->orphan))
+		return;
+	list_add(&fs->orphans, &i->orphan);
+	fs->s.orphan = i->ino;
+	fs->s_dirty = true;
+	inode_dirty(i);
+}
+
+static u32 orphan_next(struct inode *i)
+{
+	return i->orphan.next == &FS(i)->orphans ? 0 : list_entry(i->orphan.next, struct inode, orphan)->ino;
+}
+
+static void orphan_del(struct inode *i)
+{
+	struct ext2 *fs = FS(i);
+	if (list_empty(&i->orphan))
+		return;
+	if (i->orphan.prev == &fs->orphans) {
+		fs->s.orphan = orphan_next(i);
+		fs->s_dirty = true;
+	} else {
+		inode_dirty(list_entry(i->orphan.prev, struct inode, orphan));
+	}
+	list_del(&i->orphan);
 }
 
 // ---- handing out blocks and inodes ------------------------------------------------------
@@ -118,22 +199,25 @@ static int alloc_block(struct inode *i, u32 goal, u32 *out)
 		e = block_read(fs, fs->g[g].block_bitmap, &b);
 		if (e)
 			goto out;
+		u32 base = fs->s.first_data + g * fs->s.blocks_per_group;
 		int f = find_zero(b.data, bit, group_blocks(fs, g));
 		if (f < 0 && k == fs->groups)
 			f = find_zero(b.data, 0, group_blocks(fs, g));
+		while (f >= 0 && fs->j && jheld(fs->j, base + f))      // freed, but that isn't certain yet
+			f = find_zero(b.data, f + 1, group_blocks(fs, g));
 		if (f < 0) {
 			buf_put(&b);
 			e = -ENOSPC;
 			continue;
 		}
 		((u8 *)b.data)[f / 8] |= 1 << (f & 7);
-		buf_dirty(&b);
+		mark(fs, &b, fs->g[g].block_bitmap);
 		buf_put(&b);
 		fs->g[g].free_blocks--;
 		fs->g_dirty[g] = true;
 		fs->s.free_blocks--;
 		fs->s_dirty = true;
-		*out = fs->s.first_data + g * fs->s.blocks_per_group + f;
+		*out = base + f;
 		i->blocks += fs->bs / 512;
 		e = 0;
 		goto out;
@@ -159,7 +243,9 @@ static void free_block_nr(struct inode *i, u32 b)
 		u8 *p = m.data;
 		if (p[bit / 8] >> (bit & 7) & 1) {
 			p[bit / 8] &= ~(1 << (bit & 7));
-			buf_dirty(&m);
+			mark(fs, &m, fs->g[g].block_bitmap);
+			if (fs->j)
+				jfree(fs->j, b);
 			fs->g[g].free_blocks++;
 			fs->g_dirty[g] = true;
 			fs->s.free_blocks++;
@@ -202,7 +288,7 @@ static int alloc_inode(struct inode *dir, bool isdir, u32 *out)
 			continue;
 		}
 		((u8 *)b.data)[f / 8] |= 1 << (f & 7);
-		buf_dirty(&b);
+		mark(fs, &b, fs->g[g].inode_bitmap);
 		buf_put(&b);
 		fs->g[g].free_inodes--;
 		fs->g[g].dirs += isdir;
@@ -224,7 +310,7 @@ static void free_inode_nr(struct ext2 *fs, u32 ino, bool isdir)
 	mutex_lock(&fs->alloc);
 	if (!block_read(fs, fs->g[g].inode_bitmap, &b)) {
 		((u8 *)b.data)[bit / 8] &= ~(1 << (bit & 7));
-		buf_dirty(&b);
+		mark(fs, &b, fs->g[g].inode_bitmap);
 		buf_put(&b);
 		fs->g[g].free_inodes++;
 		fs->g[g].dirs -= isdir;
@@ -296,7 +382,7 @@ static int bmap(struct inode *i, u32 n, bool create, u32 *out)
 		return -EFBIG;
 	}
 	struct buf b = { 0 };
-	u32 *slot = &i->block[path[0]];
+	u32 *slot = &i->block[path[0]], table = 0;
 	if (path[0] && path[0] < 12)
 		goal = i->block[path[0] - 1] + 1;
 	else if (path[0] >= 12)
@@ -314,7 +400,7 @@ static int bmap(struct inode *i, u32 n, bool create, u32 *out)
 				e = buf_fresh(fs->bdev, (u64)v * fs->bs, fs->bs, &t);
 				if (!e) {
 					memset(t.data, 0, fs->bs);
-					buf_dirty(&t);
+					mark(fs, &t, v);
 					buf_put(&t);
 				} else {
 					free_block_nr(i, v);
@@ -330,7 +416,9 @@ static int bmap(struct inode *i, u32 n, bool create, u32 *out)
 			} else {
 				*slot = v;
 				if (b.page)
-					buf_dirty(&b);
+					mark(fs, &b, table);
+				if (fs->j && !S_ISDIR(i->mode))
+					jkeep(fs->j, i);  // its contents have to be on the disk before this counts
 				inode_dirty(i);
 			}
 		}
@@ -345,6 +433,7 @@ static int bmap(struct inode *i, u32 n, bool create, u32 *out)
 		if (e)
 			return e;
 		b = nb;
+		table = v;
 		slot = (u32 *)b.data + path[d + 1];
 		goal = path[d + 1] ? slot[-1] + 1 : v + 1;
 	}
@@ -426,14 +515,16 @@ static int ext2_make_room(struct mapping *m, u64 from, u64 to)
 		return -EROFS;
 	if (to / fs->bs > 0xfffffffeull)
 		return -EFBIG;
-	for (u64 q = from / fs->bs; q * fs->bs < to; q++) {
-		int e = bmap(i, q, true, &blk);
-		if (e)
-			return e;
-	}
-	return 0;
+	int e = 0;
+	begin(fs);
+	for (u64 q = from / fs->bs; !e && q * fs->bs < to; q++)
+		e = bmap(i, q, true, &blk);
+	end(fs);
+	return e;
 }
-static const struct mapping_ops ext2_map_ops = { .read = ext2_readpages, .write = ext2_writepages, .make_room = ext2_make_room };
+static void ext2_begin(struct mapping *m) { begin(FS(m->inode)); }
+static void ext2_end(struct mapping *m) { end(FS(m->inode)); }
+static const struct mapping_ops ext2_map_ops = { .read = ext2_readpages, .write = ext2_writepages, .make_room = ext2_make_room, .begin = ext2_begin, .end = ext2_end };
 
 // ---- cutting off ------------------------------------------------------------------------
 
@@ -463,8 +554,8 @@ static bool cut(struct inode *i, u32 *slot, int level, u64 from)
 				empty = false;
 			changed = changed || old != t[k];
 		}
-		if (changed)
-			buf_dirty(&b);
+		if (changed && !empty)
+			mark(fs, &b, *slot);
 		buf_put(&b);
 		if (!empty)
 			return false;
@@ -515,7 +606,10 @@ static int ext2_truncate(struct inode *i, u64 size)
 			pc_dirty(p);
 			page_put(p);
 		}
+		begin(FS(i));
 		free_from(i, size);
+		inode_dirty(i);
+		end(FS(i));
 	}
 	i->size = size;
 	inode_dirty(i);
@@ -523,6 +617,11 @@ static int ext2_truncate(struct inode *i, u64 size)
 }
 
 // ---- inodes -----------------------------------------------------------------------------
+
+static u32 inode_blk(struct ext2 *fs, u32 ino)
+{
+	return fs->g[(ino - 1) / fs->s.inodes_per_group].inode_table + (u64)((ino - 1) % fs->s.inodes_per_group) * fs->ino_size / fs->bs;
+}
 
 static int inode_block(struct ext2 *fs, u32 ino, struct buf *b)
 {
@@ -537,10 +636,14 @@ static int ext2_write_inode(struct inode *i)
 {
 	struct ext2 *fs = FS(i);
 	struct buf b;
+	begin(fs);
 	int e = inode_block(fs, i->ino, &b);
-	if (e)
+	if (e) {
+		end(fs);
 		return e;
+	}
 	struct ext2_inode *d = b.data;
+	d->dtime = list_empty(&i->orphan) ? 0 : orphan_next(i);
 	d->mode = i->mode;
 	d->uid = i->uid;
 	d->uid_high = i->uid >> 16;
@@ -568,8 +671,9 @@ static int ext2_write_inode(struct inode *i)
 		d->crtime = i->btime.sec;
 		d->crtime_x = extra_time(i->btime);
 	}
-	buf_dirty(&b);
+	mark(fs, &b, inode_blk(fs, i->ino));
 	buf_put(&b);
+	end(fs);
 	return 0;
 }
 
@@ -591,7 +695,7 @@ static void set_ops(struct inode *i)
 	}
 }
 
-static struct inode *iget(struct super *sb, u32 ino)
+static struct inode *iget_any(struct super *sb, u32 ino, bool orphan, u32 *next)
 {
 	struct ext2 *fs = sb->priv;
 	struct inode *i = inode_find(sb, ino);
@@ -615,7 +719,9 @@ static struct inode *iget(struct super *sb, u32 ino)
 	if (!e) {
 		struct ext2_inode *d = b.data;
 		bool x = fs->ino_size > 128 && d->extra >= 28;
-		if (!d->links || !d->mode)
+		if (orphan)
+			*next = d->dtime;
+		if ((!d->links && !orphan) || !d->mode)
 			e = damaged(sb, "a name leads to an inode that is not in use", ino);
 		else {
 			i->mode = d->mode;
@@ -646,6 +752,8 @@ static struct inode *iget(struct super *sb, u32 ino)
 	return i;
 }
 
+static struct inode *iget(struct super *sb, u32 ino) { return iget_any(sb, ino, false, NULL); }
+
 static bool short_link(struct inode *i) { return S_ISLNK(i->mode) && i->size < 60 && !(i->blocks && !(i->fs_flags & FL_EXTENTS) && i->size >= 60); }
 
 static void ext2_delete_inode(struct inode *i)
@@ -654,6 +762,8 @@ static void ext2_delete_inode(struct inode *i)
 	bool isdir = S_ISDIR(i->mode);
 	if (!i->mode || i->sb->flags & MS_RDONLY)
 		return;
+	begin(fs);
+	orphan_del(i);
 	if (!short_link(i) && (S_ISREG(i->mode) || isdir || S_ISLNK(i->mode)))
 		free_from(i, 0);
 	struct buf b;
@@ -666,10 +776,11 @@ static void ext2_delete_inode(struct inode *i)
 		d->dtime = wall_ns() / NSEC;
 		d->size = d->size_high = d->blocks = 0;
 		memset(d->block, 0, 60);
-		buf_dirty(&b);
+		mark(fs, &b, inode_blk(fs, i->ino));
 		buf_put(&b);
 	}
 	free_inode_nr(fs, i->ino, isdir);
+	end(fs);
 }
 
 static struct inode *ext2_new(struct inode *dir, u32 mode)
@@ -695,7 +806,7 @@ static struct inode *ext2_new(struct inode *dir, u32 mode)
 	d->generation = gen;
 	if (fs->ino_size > 128)
 		d->extra = 32;
-	buf_dirty(&b);
+	mark(fs, &b, inode_blk(fs, ino));
 	buf_put(&b);
 	i->mode = mode;
 	i->uid = cur_proc()->cred.fsuid;
@@ -835,7 +946,7 @@ static int add_name(struct inode *dir, const char *name, int len, u32 ino, u32 m
 	d->type = fs->s.incompat & INCOMPAT_FILETYPE ? file_type(mode) : 0;
 	memcpy(d->name, name, len);
 	d->ino = ino;
-	pc_dirty(s.page);
+	mark_dir(dir, s.page, d);
 	page_put(s.page);
 	touch_dir(dir);
 	return 0;
@@ -852,13 +963,13 @@ static int remove_name(struct inode *dir, const char *name, int len)
 	if (s.prev)
 		s.prev->len += s.d->len;
 	s.d->ino = 0;
-	pc_dirty(s.page);
+	mark_dir(dir, s.page, s.d);
 	page_put(s.page);
 	touch_dir(dir);
 	return 0;
 }
 
-static struct inode *ext2_create(struct inode *dir, const char *name, int len, u32 mode, u32 rdev)
+static struct inode *do_create(struct inode *dir, const char *name, int len, u32 mode, u32 rdev)
 {
 	bool isdir = S_ISDIR(mode);
 	if (dir->sb->flags & MS_RDONLY)
@@ -899,7 +1010,7 @@ static struct inode *ext2_create(struct inode *dir, const char *name, int len, u
 	return i;
 }
 
-static int ext2_symlink(struct inode *dir, const char *name, int len, const char *target, struct inode **out)
+static int do_symlink(struct inode *dir, const char *name, int len, const char *target, struct inode **out)
 {
 	size_t n = strlen(target);
 	if (dir->sb->flags & MS_RDONLY)
@@ -948,7 +1059,7 @@ static ssize_t ext2_readlink(struct inode *i, char *buf, size_t n)
 	return kernel_read(i, 0, buf, n);
 }
 
-static int ext2_link(struct inode *dir, const char *name, int len, struct inode *i)
+static int do_link(struct inode *dir, const char *name, int len, struct inode *i)
 {
 	if (i->nlink >= 32000)
 		return -EMLINK;
@@ -960,13 +1071,14 @@ static int ext2_link(struct inode *dir, const char *name, int len, struct inode 
 	return e;
 }
 
-static int ext2_unlink(struct inode *dir, const char *name, int len, struct inode *i)
+static int do_unlink(struct inode *dir, const char *name, int len, struct inode *i)
 {
 	if (i->fs_flags & (FL_IMMUTABLE | FL_APPEND))
 		return -EPERM;
 	int e = remove_name(dir, name, len);
 	if (!e) {
 		i->nlink--;
+		orphan_add(i);
 		inode_dirty(i);
 	}
 	return e;
@@ -978,7 +1090,7 @@ static bool not_dots(struct ext2_dirent *d, u32 rec, void *arg)
 	return d->ino && !(d->name_len == 1 && d->name[0] == '.') && !(d->name_len == 2 && d->name[0] == '.' && d->name[1] == '.');
 }
 
-static int ext2_rmdir(struct inode *dir, const char *name, int len, struct inode *i)
+static int do_rmdir(struct inode *dir, const char *name, int len, struct inode *i)
 {
 	struct slot s;
 	int e = each_entry(i, 0, not_dots, NULL, &s);
@@ -991,6 +1103,7 @@ static int ext2_rmdir(struct inode *dir, const char *name, int len, struct inode
 	e = remove_name(dir, name, len);
 	if (!e) {
 		i->nlink = 0;
+		orphan_add(i);
 		dir->nlink--;
 		inode_dirty(i);
 		inode_dirty(dir);
@@ -998,7 +1111,7 @@ static int ext2_rmdir(struct inode *dir, const char *name, int len, struct inode
 	return e;
 }
 
-static int ext2_rename(struct inode *od, const char *on, int ol, struct inode *nd, const char *nn, int nl, struct inode *i, struct inode *old)
+static int do_rename(struct inode *od, const char *on, int ol, struct inode *nd, const char *nn, int nl, struct inode *i, struct inode *old)
 {
 	bool isdir = S_ISDIR(i->mode);
 	struct slot s;
@@ -1020,7 +1133,7 @@ static int ext2_rename(struct inode *od, const char *on, int ol, struct inode *n
 		s.d->ino = i->ino;
 		if (FS(nd)->s.incompat & INCOMPAT_FILETYPE)
 			s.d->type = file_type(i->mode);
-		pc_dirty(s.page);
+		mark_dir(nd, s.page, s.d);
 		page_put(s.page);
 		touch_dir(nd);
 		if (S_ISDIR(old->mode)) {
@@ -1030,6 +1143,7 @@ static int ext2_rename(struct inode *od, const char *on, int ol, struct inode *n
 		} else {
 			old->nlink--;
 		}
+		orphan_add(old);
 		inode_dirty(old);
 	} else {
 		e = add_name(nd, nn, nl, i->ino, i->mode);
@@ -1043,7 +1157,7 @@ static int ext2_rename(struct inode *od, const char *on, int ol, struct inode *n
 		e = find_name(i, "..", 2, &s);
 		if (!e) {
 			s.d->ino = nd->ino;
-			pc_dirty(s.page);
+			mark_dir(i, s.page, s.d);
 			page_put(s.page);
 		}
 		od->nlink--;
@@ -1053,6 +1167,24 @@ static int ext2_rename(struct inode *od, const char *on, int ol, struct inode *n
 	}
 	inode_dirty(i);
 	return e;
+}
+
+// Each of these is one step for the journal: after a power cut it has happened or it hasn't.
+static struct inode *ext2_create(struct inode *dir, const char *name, int len, u32 mode, u32 rdev)
+{
+	begin(FS(dir));
+	struct inode *i = do_create(dir, name, len, mode, rdev);
+	end(FS(dir));
+	return i;
+}
+#define STEP(dir, call) ({ struct ext2 *fs_ = FS(dir); begin(fs_); int e_ = (call); end(fs_); e_; })
+static int ext2_symlink(struct inode *dir, const char *name, int len, const char *target, struct inode **out) { return STEP(dir, do_symlink(dir, name, len, target, out)); }
+static int ext2_link(struct inode *dir, const char *name, int len, struct inode *i) { return STEP(dir, do_link(dir, name, len, i)); }
+static int ext2_unlink(struct inode *dir, const char *name, int len, struct inode *i) { return STEP(dir, do_unlink(dir, name, len, i)); }
+static int ext2_rmdir(struct inode *dir, const char *name, int len, struct inode *i) { return STEP(dir, do_rmdir(dir, name, len, i)); }
+static int ext2_rename(struct inode *od, const char *on, int ol, struct inode *nd, const char *nn, int nl, struct inode *i, struct inode *old)
+{
+	return STEP(od, do_rename(od, on, ol, nd, nn, nl, i, old));
 }
 
 struct emit { dir_emit fn; void *arg; u64 *pos, at; int result; };
@@ -1096,45 +1228,171 @@ static int ext2_readdir(struct inode *dir, u64 *pos, dir_emit fn, void *arg)
 
 // ---- the file system as a whole ---------------------------------------------------------
 
-static int ext2_sync(struct super *sb)
+static int write_counters(struct ext2 *fs)
 {
-	struct ext2 *fs = sb->priv;
-	bool ro = sb->flags & MS_RDONLY;
-	u16 state = ro && fs->was_clean && !(fs->s.state & 2) ? fs->s.state | 1 : fs->s.state & ~1;
-	if (state != fs->s.state) {
-		fs->s.state = state;
-		fs->s_dirty = true;
-	}
+	struct buf b;
 	for (u32 g = 0; g < fs->groups; g++) {
 		if (!fs->g_dirty[g])
 			continue;
-		struct buf b;
-		if (buf_read(fs->bdev, (u64)(fs->s.first_data + 1) * fs->bs + (u64)g * fs->desc_size, sizeof fs->g[g], &b))
+		u64 at = (u64)g * fs->desc_size;
+		if (buf_read(fs->bdev, (u64)(fs->s.first_data + 1) * fs->bs + at, sizeof fs->g[g], &b))
 			return -EIO;
 		fs->g_dirty[g] = false;
 		memcpy(b.data, &fs->g[g], sizeof fs->g[g]);
-		buf_dirty(&b);
+		mark(fs, &b, fs->s.first_data + 1 + at / fs->bs);
 		buf_put(&b);
 	}
 	if (fs->s_dirty) {
-		struct buf b;
 		if (buf_read(fs->bdev, 1024, 1024, &b))
 			return -EIO;
 		fs->s_dirty = false;
 		fs->s.wtime = wall_ns() / NSEC;
 		memcpy(b.data, &fs->s, sizeof fs->s);
-		buf_dirty(&b);
+		mark(fs, &b, fs->bs == 1024 ? 1 : 0);
 		buf_put(&b);
 	}
 	return 0;
 }
 
+static int ext2_sync(struct super *sb)
+{
+	struct ext2 *fs = sb->priv;
+	return fs->j ? 0 : write_counters(fs);
+}
+
+// called by the journal when no operation is under way
+static void prepare_commit(struct super *sb)
+{
+	struct inode *i;
+again:
+	list_for(i, &sb->inodes, lru) {
+		if (i->dirty && i->refs) {
+			i->refs++;
+			inode_sync(i);
+			inode_put(i);
+			goto again;
+		}
+	}
+	write_counters(sb->priv);
+}
+
+static bool few_blocks(struct super *sb)
+{
+	struct ext2 *fs = sb->priv;
+	return fs->s.free_blocks < fs->j->nheld + 256;
+}
+
+static int ext2_commit(struct super *sb)
+{
+	struct ext2 *fs = sb->priv;
+	int e = 0;
+	if (!fs->j)
+		return -EOPNOTSUPP;
+	// ending one step can start another: files without a name are deleted now
+	for (int k = 0; !e && k < 8 && (!k || fs->j->count || sb->inodes_dirty || !list_empty(&fs->j->keep)); k++)
+		e = jcommit(fs->j);
+	return e;
+}
+
+static int open_journal(struct ext2 *fs)
+{
+	struct inode *ji = iget(fs->sb, fs->s.journal_ino);
+	if (IS_ERR(ji))
+		return PTR_ERR(ji);
+	struct journal *j = kzalloc(sizeof *j);
+	u32 len = ji->size / fs->bs;
+	if (!j || len < 256 || !(j->map = kmalloc(len * 4))) {
+		kfree(j);
+		inode_put(ji);
+		return -EINVAL;
+	}
+	*j = (struct journal){ .sb = fs->sb, .bdev = fs->bdev, .ino = ji, .bs = fs->bs, .len = len, .map = j->map, .prepare = prepare_commit, .low = few_blocks };
+	int e = 0;
+	for (u32 k = 0; !e && k < len; k++) {
+		e = bmap(ji, k, false, &j->map[k]);
+		if (!e && !j->map[k])
+			e = -EUCLEAN;
+	}
+	if (!e)
+		e = journal_open(j);
+	if (e) {
+		kfree(j->map);
+		kfree(j);
+		inode_put(ji);
+		return e;
+	}
+	fs->journal = j;
+	return 0;
+}
+
+static void delete_orphans(struct ext2 *fs)
+{
+	u32 ino = fs->s.orphan, next = 0, n = 0;
+	fs->s.orphan = 0;
+	fs->s_dirty = true;
+	for (; ino && n < 100000; ino = next, n++) {
+		struct inode *i = iget_any(fs->sb, ino, true, &next);
+		if (IS_ERR(i))
+			break;
+		if (!i->nlink)
+			inode_dirty(i);
+		inode_put(i);                             // nobody else has it: this deletes it
+	}
+	if (n)
+		kprintf("ext2 on %s: %u files that were deleted while they were open are gone now\n", fs->bdev->name, n);
+}
+
+static int ext2_remount(struct super *sb, bool writable)
+{
+	struct ext2 *fs = sb->priv;
+	int e;
+	if (writable) {
+		if (fs->s.compat & COMPAT_JOURNAL) {
+			if (!fs->journal && (e = open_journal(fs)))
+				return e;
+			fs->j = fs->journal;
+			sb->journaled = true;
+			fs->s.incompat |= INCOMPAT_RECOVER;       // until it is unmounted, look into the journal first
+		} else {
+			fs->s.state &= ~1;
+		}
+		fs->s.mounts++;
+		fs->s.mtime = wall_ns() / NSEC;
+		if ((e = super_now(fs)))
+			return e;
+		if (fs->j)
+			delete_orphans(fs);
+		return 0;
+	}
+	if (fs->j) {
+		e = ext2_commit(sb);
+		if (e)
+			return e;
+		sb->journaled = false;
+		fs->j = NULL;
+		fs->s.incompat &= ~INCOMPAT_RECOVER;
+	} else {
+		e = write_counters(fs);
+		int e2 = mapping_sync(&fs->bdev->inode->map, true);
+		if (e || e2)
+			return e ? e : e2;
+		if (fs->was_clean && !(fs->s.state & 2))
+			fs->s.state |= 1;
+	}
+	return super_now(fs);
+}
+
 static void ext2_unmount(struct super *sb)
 {
 	struct ext2 *fs = sb->priv;
-	if (!(sb->flags & MS_RDONLY)) {
-		sb->flags |= MS_RDONLY;
-		ext2_sync(sb);
+	if (!(sb->flags & MS_RDONLY) && ext2_remount(sb, false))
+		kprintf("ext2 on %s: could not be closed properly\n", sb->bdev->name);
+	sb->flags |= MS_RDONLY;
+	if (fs->journal) {
+		journal_close(fs->journal);
+		inode_put(fs->journal->ino);
+		kfree(fs->journal->map);
+		kfree(fs->journal);
 	}
 	kfree(fs->g);
 	kfree(fs->g_dirty);
@@ -1163,7 +1421,7 @@ static const struct inode_ops ext2_dir_ops = {
 static const struct inode_ops ext2_file_ops = { .truncate = ext2_truncate };
 static const struct inode_ops ext2_link_ops = { .readlink = ext2_readlink };
 static const struct super_ops ext2_super_ops = {
-	.sync = ext2_sync, .write_inode = ext2_write_inode, .delete_inode = ext2_delete_inode, .unmount = ext2_unmount, .statfs = ext2_statfs,
+	.sync = ext2_sync, .commit = ext2_commit, .remount = ext2_remount, .write_inode = ext2_write_inode, .delete_inode = ext2_delete_inode, .unmount = ext2_unmount, .statfs = ext2_statfs,
 };
 
 static int ext2_mount(struct super *sb, const char *opts)
@@ -1177,6 +1435,8 @@ static int ext2_mount(struct super *sb, const char *opts)
 	fs->sb = sb;
 	fs->bdev = sb->bdev;
 	mutex_init(&fs->alloc);
+	list_init(&fs->orphans);
+start:
 	if ((e = buf_read(sb->bdev, 1024, 1024, &b)))
 		goto fail;
 	memcpy(&fs->s, b.data, sizeof fs->s);
@@ -1190,8 +1450,9 @@ static int ext2_mount(struct super *sb, const char *opts)
 		kprintf("ext2 on %s: uses features this kernel doesn't know (%x)\n", sb->bdev->name, incompat);
 		goto fail;
 	}
-	if ((incompat & ~INCOMPAT_FILETYPE || ro & ~(RO_SPARSE | RO_LARGE) || s->compat & 4) && !(sb->flags & MS_RDONLY)) {
-		kprintf("ext2 on %s: this is a newer ext3 or ext4 file system, so it can only be read\n", sb->bdev->name);
+	bool ext4 = incompat & ~(INCOMPAT_FILETYPE | INCOMPAT_RECOVER) || ro & ~(RO_SPARSE | RO_LARGE);
+	if (ext4 && !(sb->flags & MS_RDONLY)) {
+		kprintf("ext2 on %s: this is a newer ext4 file system, so it can only be read\n", sb->bdev->name);
 		sb->flags |= MS_RDONLY;
 	}
 	fs->bs = 1024 << s->log_block;
@@ -1206,6 +1467,8 @@ static int ext2_mount(struct super *sb, const char *opts)
 		goto fail;
 	}
 	e = -ENOMEM;
+	kfree(fs->g);
+	kfree(fs->g_dirty);
 	fs->g = kmalloc(fs->groups * sizeof *fs->g);
 	fs->g_dirty = kzalloc(fs->groups);
 	if (!fs->g || !fs->g_dirty)
@@ -1223,6 +1486,33 @@ static int ext2_mount(struct super *sb, const char *opts)
 	}
 	sb->priv = fs;
 	sb->ops = &ext2_super_ops;
+	if (incompat & INCOMPAT_RECOVER && !ext4 && !sb->bdev->read_only) {      // the last one to use it didn't get to the end
+		e = open_journal(fs);
+		if (e) {
+			kprintf("ext2 on %s: the journal can't be read (%d)\n", sb->bdev->name, e);
+			goto fail;
+		}
+		e = journal_replay(fs->journal);
+		if (e < 0)
+			goto fail;
+		kprintf("ext2 on %s: was not unmounted properly, %d blocks brought up to date from the journal\n", sb->bdev->name, e);
+		// everything read so far may be out of date
+		journal_close(fs->journal);
+		struct inode *ji = fs->journal->ino;
+		kfree(fs->journal->map);
+		kfree(fs->journal);
+		fs->journal = NULL;
+		inode_put(ji);
+		blockdev_drop_cache(sb->bdev);
+		if ((e = buf_read(sb->bdev, 1024, 1024, &b)))
+			goto fail;
+		memcpy(s, b.data, sizeof *s);
+		buf_put(&b);
+		s->incompat &= ~INCOMPAT_RECOVER;
+		if ((e = super_now(fs)))
+			goto fail;
+		goto start;
+	}
 	fs->was_clean = s->state & 1;
 	if (!fs->was_clean && !(sb->flags & MS_RDONLY))
 		kprintf("ext2 on %s: was not unmounted properly, it should be checked\n", sb->bdev->name);
@@ -1237,14 +1527,12 @@ static int ext2_mount(struct super *sb, const char *opts)
 		goto fail;
 	}
 	sb->root->unhashed = false;
-	if (!(sb->flags & MS_RDONLY)) {
-		s->mounts++;
-		s->mtime = wall_ns() / NSEC;
-		fs->s_dirty = true;
-		ext2_sync(sb);
+	if (!(sb->flags & MS_RDONLY) && (e = ext2_remount(sb, true))) {
+		kprintf("ext2 on %s: can't be written (%d)\n", sb->bdev->name, e);
+		sb->flags |= MS_RDONLY;
 	}
 	kdebug("ext2 on %s: %u MB, %u MB free, %u byte blocks%s\n", sb->bdev->name, (u32)((u64)s->blocks * fs->bs >> 20),
-	       (u32)((u64)s->free_blocks * fs->bs >> 20), fs->bs, sb->flags & MS_RDONLY ? ", read only" : "");
+	       (u32)((u64)s->free_blocks * fs->bs >> 20), fs->bs, sb->flags & MS_RDONLY ? ", read only" : fs->j ? ", with journal" : "");
 	return 0;
 fail:
 	kfree(fs->g);
@@ -1272,9 +1560,11 @@ struct blockdev *ext2_find_uuid(const u8 *uuid)
 }
 
 static struct fs_type ext2_type = { .name = "ext2", .needs_disk = true, .mount = ext2_mount };
+static struct fs_type ext3_type = { .name = "ext3", .needs_disk = true, .mount = ext2_mount };
 static struct fs_type ext4_type = { .name = "ext4", .needs_disk = true, .mount = ext2_mount };
 void ext2_init(void)
 {
 	fs_register(&ext4_type);
+	fs_register(&ext3_type);
 	fs_register(&ext2_type);
 }

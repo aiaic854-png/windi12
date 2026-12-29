@@ -57,6 +57,11 @@ static void reap(struct nvme *n, struct queue *q)
 			struct bio *b = q->bios[id];
 			q->bios[id] = NULL;
 			q->used &= ~(1ull << id);
+			if (st >> 1) {
+				kdebug("%s: status %x for %s sector %lu, %u bytes in %d pieces\n", b->bdev->name, st >> 1, b->op == BIO_WRITE ? "writing" : "reading", b->sector, b->bytes, b->nseg);
+				for (int i = 0; i < MIN(b->nseg, 8); i++)
+					kdebug("  %lx + %x\n", b->seg[i].phys, b->seg[i].len);
+			}
 			bio_done(b, st >> 1 ? -EIO : 0);
 		}
 	}
@@ -253,6 +258,7 @@ static int nvme_probe(struct pci_dev *d)
 		b->sector_size = 1u << s->shift;
 		b->sectors = blocks << (s->shift - 9);
 		b->max_bytes = n->max_bytes;
+		b->whole_pages = true;
 		b->issue = nvme_issue;
 		b->timeout = nvme_timeout;
 		b->priv = s;

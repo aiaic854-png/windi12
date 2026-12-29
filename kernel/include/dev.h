@@ -51,6 +51,7 @@ struct blockdev {
 	u64 start, sectors;                   // of 512 bytes
 	u32 sector_size, max_bytes, rdev;
 	bool read_only, removable, gone;
+	bool whole_pages;                     // pieces of a request have to meet at page boundaries (NVMe)
 	int (*issue)(struct blockdev *d, struct bio *b);        // hand it to the hardware; -EBUSY: queue is full
 	void (*timeout)(struct blockdev *d);                    // no answer for a long time: reset
 	void *priv;
@@ -72,7 +73,6 @@ bool bio_add(struct bio *b, u64 phys, u32 len);           // false: full, or the
 void bio_submit(struct bio *b);
 int bio_wait(struct bio *b);                              // for bios without end(); frees it
 void bio_done(struct bio *b, int status);                 // called by drivers
-void bio_plug_flush(void);
 int blockdev_rw(struct blockdev *d, int op, u64 sector, void *buf, u32 bytes);   // buf in the direct map
 int blockdev_flush(struct blockdev *d);
 int blockdev_flush_all(void);
