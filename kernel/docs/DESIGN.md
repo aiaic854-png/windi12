@@ -53,7 +53,8 @@ directories, block bitmaps). Small allocations never sleep; only `GFP_USER` may.
 ## Files (`fs/`)
 
 - `vfs.c` knows folders, links, rights and mounts. Below it: `ext2.c` (disks), `tmpfs.c`
-  (memory, `/dev`), `procfs.c` (`/proc`), `event.c` and `pipe.c`.
+  (memory, `/dev`), `procfs.c` (`/proc`), `event.c`, `pipe.c`, and `socket.c` for sockets between
+  programs, which can also pass open files on.
 - `journal.c` is the journal of ext3. A change like "rename" touches several blocks. They are
   collected, written to the journal together, and only then to their places. After a power cut
   the next start repeats what is complete in the journal and ignores the rest. The contents of
@@ -66,7 +67,8 @@ directories, block bitmaps). Small allocations never sleep; only `GFP_USER` may.
 PCI with MSI-X, MSI or a shared line; if interrupts don't arrive, a watchdog notices and polls.
 SATA (AHCI), NVMe, virtio, IDE; USB 3 controllers (xHCI) with hubs, keyboards, mice and sticks; PS/2; serial
 line; text on the screen of UEFI or VBE with its own font; `/dev/fb0` and `/dev/input` for
-graphical programs. Requests to a disk that fail are repeated; a disk that doesn't answer for
+graphical programs. `tty.c` edits lines and knows which program is in the foreground; `pty.c`
+is a terminal with a program at the other end instead of a screen. Requests to a disk that fail are repeated; a disk that doesn't answer for
 15 seconds is reset.
 
 ## When something goes wrong

@@ -2,7 +2,7 @@
 # Puts the running live system on a disk, so that it starts from there: windi-install
 # For tests: windi-install --yes --disk NAME --user NAME --password WORD
 set -euo pipefail
-lib=/usr/lib/windi-kernel disk= user= password= yes=
+lib=/usr/lib/windi-kernel disk='' user='' password='' yes=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --disk) disk="$2"; shift ;;

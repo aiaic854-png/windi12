@@ -1,41 +1,21 @@
 // Terminals: line editing, echo, Ctrl-C and friends, and which program is in the foreground.
-#include "dev.h"
-#include "fs.h"
-
-enum { ISTRIP = 040, INLCR = 0100, IGNCR = 0200, ICRNL = 0400, IXON = 02000, IUTF8 = 040000 };
-enum { OPOST = 1, ONLCR = 4, OCRNL = 010, ONLRET = 040 };
-enum { ISIG = 1, ICANON = 2, ECHO = 010, ECHOE = 020, ECHOK = 040, ECHONL = 0100, NOFLSH = 0200, TOSTOP = 0400, ECHOCTL = 01000, ECHOKE = 04000, IEXTEN = 0100000 };
-enum { VINTR, VQUIT, VERASE, VKILL, VEOF, VTIME, VMIN, VSWTC, VSTART, VSTOP, VSUSP, VEOL, VREPRINT, VDISCARD, VWERASE, VLNEXT, VEOL2 };
-#define EOF_MARK 0x100
-
-struct termios { u32 iflag, oflag, cflag, lflag; u8 line, cc[19]; };
-struct termios2 { struct termios t; u32 ispeed, ospeed; };
-struct winsize { u16 rows, cols, x, y; };
-
-struct tty {
-	const char *name;
-	u32 rdev;
-	struct termios2 tio;
-	struct winsize ws;
-	u16 q[4096];                                      // finished input
-	u32 head, used, lines;
-	char line[4096];                                  // the line being typed
-	u32 len, col;
-	bool literal, stopped, graphics, kbd_off;
-	int session, pgrp;
-	struct waitq rd, wr;
-	void (*out)(struct tty *t, const char *s, size_t n);
-};
+#include "tty.h"
 
 struct tty *console_tty, *screen_tty;
 static struct tty *ttys[8];
 static int tty_count;
-static const struct file_ops tty_fops;
 
 static const struct termios2 sane = {
 	{ ICRNL | IXON | IUTF8, OPOST | ONLCR, 0xbf, ISIG | ICANON | ECHO | ECHOE | ECHOK | ECHOCTL | ECHOKE | IEXTEN, 0,
 	  { 3, 28, 127, 21, 4, 0, 1, 0, 17, 19, 26, 0, 18, 15, 23, 22, 0 } }, 38400, 38400,
 };
+
+void tty_reset(struct tty *t)
+{
+	t->tio = sane;
+	t->head = t->used = t->lines = t->len = t->col = 0;
+	t->literal = t->stopped = t->graphics = t->kbd_off = false;
+}
 
 u32 tty_dev(struct tty *t) { return t ? t->rdev >> 20 << 8 | (t->rdev & 255) : 0; }
 int tty_pgrp(struct tty *t) { return t->pgrp; }
@@ -110,7 +90,7 @@ static void erase_one(struct tty *t)
 	}
 }
 
-static void flush_input(struct tty *t)
+void tty_flush_input(struct tty *t)
 {
 	t->used = t->len = t->lines = 0;
 }
@@ -128,7 +108,7 @@ static void input_char(struct tty *t, u8 c)
 		int sig = c == o->cc[VINTR] ? SIGINT : c == o->cc[VQUIT] ? SIGQUIT : c == o->cc[VSUSP] ? SIGTSTP : 0;
 		if (sig) {
 			if (!(o->lflag & NOFLSH))
-				flush_input(t);
+				tty_flush_input(t);
 			t->stopped = false;
 			if (o->lflag & ECHO)
 				echo(t, c);
@@ -272,12 +252,31 @@ static int tty_open(struct inode *i, struct file *f)
 	for (int k = 0; k < tty_count && !t; k++)
 		if (ttys[k]->rdev == i->rdev)
 			t = ttys[k];
+	if (MAJOR(i->rdev) == 136) {
+		int e;
+		t = pty_open(MINOR(i->rdev), &e);
+		if (!t)
+			return e;
+	}
+	if (t && t->hung)
+		return -EIO;
+	if (t && t->users)
+		t->users(t, 1);
 	f->priv = t;
 	return t ? 0 : -ENXIO;
 }
 
+static void tty_release(struct file *f)
+{
+	struct tty *t = file_tty(f);
+	if (t->users)
+		t->users(t, -1);
+}
+
 static bool ready(struct tty *t)
 {
+	if (t->hung)
+		return true;
 	return t->tio.t.lflag & ICANON ? t->lines > 0 : t->used >= MAX((u32)t->tio.t.cc[VMIN], 1u);
 }
 
@@ -285,7 +284,7 @@ static ssize_t tty_read(struct file *f, void *user, size_t n, u64 *pos)
 {
 	struct tty *t = file_tty(f);
 	(void)pos;
-	if (!n)
+	if (!n || t->hung)
 		return 0;
 	int e = check_foreground(t, SIGTTIN);
 	if (e)
@@ -298,13 +297,13 @@ static ssize_t tty_read(struct file *f, void *user, size_t n, u64 *pos)
 				return -EAGAIN;
 		} else if (!canon && !vmin) {
 			if (!t->used && vtime)
-				wait_event_until(&t->rd, t->used, now_ns() + vtime * 100 * MSEC);
+				wait_event_until(&t->rd, t->used || t->hung, now_ns() + vtime * 100 * MSEC);
 			if (!t->used)
 				return 0;
 		} else if (!canon && vtime) {             // the clock starts with the first letter
-			e = wait_event_intr(&t->rd, t->used);
+			e = wait_event_intr(&t->rd, t->used || t->hung);
 			u32 had = 0;
-			while (!e && t->used < vmin && had != t->used) {
+			while (!e && !t->hung && t->used < vmin && had != t->used) {
 				had = t->used;
 				wait_event_until(&t->rd, t->used != had, now_ns() + vtime * 100 * MSEC);
 			}
@@ -365,13 +364,16 @@ static ssize_t tty_write(struct file *f, const void *user, size_t n, u64 *pos)
 	char tmp[512];
 	while (done < n) {
 		size_t part = MIN(n - done, sizeof tmp);
-		if (t->stopped) {
+		size_t need = 2 * part;                           // each line end can become two letters
+		if (t->stopped || (t->room && t->room(t) < need)) {
 			if (f->flags & O_NONBLOCK)
 				return done ? (ssize_t)done : -EAGAIN;
-			int e = wait_event_intr(&t->wr, !t->stopped);
+			int e = wait_event_intr(&t->wr, t->hung || (!t->stopped && (!t->room || t->room(t) >= need)));
 			if (e)
 				return done ? (ssize_t)done : e;
 		}
+		if (t->hung)
+			return done ? (ssize_t)done : -EIO;
 		if (copy_from_user(tmp, (const u8 *)user + done, part))
 			return done ? (ssize_t)done : -EFAULT;
 		put(t, tmp, part);
@@ -390,10 +392,12 @@ static u32 tty_poll(struct file *f, struct polltable *pt)
 	struct tty *t = file_tty(f);
 	poll_wait(pt, &t->rd);
 	poll_wait(pt, &t->wr);
-	return (ready(t) ? POLLIN | POLLRDNORM : 0) | (t->stopped ? 0 : POLLOUT | POLLWRNORM);
+	if (t->hung)
+		return POLLIN | POLLOUT | POLLERR | POLLHUP | POLLRDNORM | POLLWRNORM;
+	return (ready(t) ? POLLIN | POLLRDNORM : 0) | (t->stopped || (t->room && t->room(t) < 1024) ? 0 : POLLOUT | POLLWRNORM);
 }
 
-static int set_termios(struct tty *t, const void *user, bool two, bool flush)
+int tty_set_termios(struct tty *t, const void *user, bool two, bool flush)
 {
 	struct termios2 n = t->tio;
 	int e = check_foreground(t, SIGTTOU);
@@ -402,7 +406,7 @@ static int set_termios(struct tty *t, const void *user, bool two, bool flush)
 	if (copy_from_user(&n, user, two ? sizeof n : sizeof n.t))
 		return -EFAULT;
 	if (flush)
-		flush_input(t);
+		tty_flush_input(t);
 	bool was = t->tio.t.lflag & ICANON;
 	t->tio = n;
 	if (was && !(n.t.lflag & ICANON)) {               // what was typed so far is there at once
@@ -424,13 +428,15 @@ static i64 tty_ioctl(struct file *f, u32 cmd, u64 arg)
 	struct proc *p = cur_proc();
 	void *u = (void *)arg;
 	int v, e;
+	if (t->hung)
+		return -EIO;
 	switch (cmd) {
 	case 0x5401: return copy_to_user(u, &t->tio.t, sizeof t->tio.t);
 	case 0x802c542a: return copy_to_user(u, &t->tio, sizeof t->tio);
-	case 0x5402: case 0x5403: return set_termios(t, u, false, false);
-	case 0x5404: return set_termios(t, u, false, true);
-	case 0x402c542b: case 0x402c542c: return set_termios(t, u, true, false);
-	case 0x402c542d: return set_termios(t, u, true, true);
+	case 0x5402: case 0x5403: return tty_set_termios(t, u, false, false);
+	case 0x5404: return tty_set_termios(t, u, false, true);
+	case 0x402c542b: case 0x402c542c: return tty_set_termios(t, u, true, false);
+	case 0x402c542d: return tty_set_termios(t, u, true, true);
 	case 0x5409: case 0x5425: return 0;                                     // break, drain
 	case 0x540a:
 		t->stopped = arg == 0;
@@ -439,7 +445,7 @@ static i64 tty_ioctl(struct file *f, u32 cmd, u64 arg)
 		return 0;
 	case 0x540b:
 		if (arg != 1)
-			flush_input(t);
+			tty_flush_input(t);
 		return 0;
 	case 0x540e:                                                            // TIOCSCTTY
 		if (p->sid != p->pid || (p->tty && p->tty != t))
@@ -491,11 +497,6 @@ static i64 tty_ioctl(struct file *f, u32 cmd, u64 arg)
 		return 0;
 	case 0x541b: return put_user((int)t->used, (int *)u);
 	case 0x5411: return put_user(0, (int *)u);
-	case 0x5421:
-		if (get_user(v, (int *)u))
-			return -EFAULT;
-		f->flags = v ? f->flags | O_NONBLOCK : f->flags & ~O_NONBLOCK;
-		return 0;
 	}
 	if (t == screen_tty && MAJOR(t->rdev) == 4 && MINOR(t->rdev) < 64) {   // taking over the screen
 		switch (cmd) {
@@ -522,7 +523,7 @@ static i64 tty_ioctl(struct file *f, u32 cmd, u64 arg)
 }
 
 static i64 tty_seek(struct file *f, i64 o, int w) { (void)f, (void)o, (void)w; return -ESPIPE; }
-static const struct file_ops tty_fops = { .open = tty_open, .read = tty_read, .write = tty_write, .poll = tty_poll, .ioctl = tty_ioctl, .seek = tty_seek };
+const struct file_ops tty_fops = { .open = tty_open, .release = tty_release, .read = tty_read, .write = tty_write, .poll = tty_poll, .ioctl = tty_ioctl, .seek = tty_seek };
 
 void tty_winsize(struct tty *t, int cols, int rows)
 {
@@ -580,6 +581,7 @@ void tty_init(void)
 	dev_register_char(MKDEV(5, 0), "tty", 0666, &tty_fops);
 	dev_register_char(MKDEV(5, 1), "console", 0600, &tty_fops);
 	mem_devices_init();
+	pty_init();
 }
 
 // ---- serial line ------------------------------------------------------------------------

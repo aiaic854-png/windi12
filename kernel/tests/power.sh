@@ -2,12 +2,12 @@
 # For the power cut test (tools/powercut.py): writes numbered files for ever and reports on
 # the serial line which ones are safely on the disk. run=/tests/power.sh
 mkdir -p /var/power; cd /var/power || exit 1
-if ls | grep -q .; then                    # what was there before the power went out?
+if [ -n "$(ls)" ]; then                       # what was there before the power went out?
   bad=0; n=0
   for f in f*.done; do                     # only these were reported as safe
     f=${f%.done}
     [ -e "$f" ] && [ -e "$f.sum" ] || continue             # was just being deleted
-    n=$((n+1)); read -r want name < "$f.sum" || want=nothing
+    n=$((n+1)); read -r want _ < "$f.sum" || want=nothing
     have=$(md5sum < "$f"); [ "${have%% *}" = "$want" ] || { echo "BAD $f"; bad=$((bad+1)); }
   done
   echo "CHECKED $n files, $bad damaged"

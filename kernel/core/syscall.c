@@ -6,7 +6,6 @@
 #include "sched.h"
 
 struct ts { i64 s, ns; };
-struct iovec { void *base; u64 len; };
 #define AT_FDCWD (-100)
 #define AT_SYMLINK_NOFOLLOW 0x100
 #define AT_REMOVEDIR 0x200
@@ -80,6 +79,10 @@ static i64 rwv(int fd, struct iovec *uv, int cnt, i64 pos, bool at, bool write)
 		done = -EFAULT;
 	if (!done && at && pos < 0)
 		done = -EINVAL;
+	if (!done && (f->inode->mode & S_IFMT) == S_IFSOCK && !at) {
+		done = sock_rwv(f, v, cnt, 0, write);
+		cnt = 0;
+	}
 	if (!done && write && S_ISFIFO(f->inode->mode)) {     // small writes to a pipe are not torn apart
 		u64 total = 0;
 		for (int i = 0; i < cnt; i++)
@@ -293,7 +296,7 @@ static i64 sys_ioctl(int fd, u32 cmd, u64 arg)
 	if (cmd == 0x5451 || cmd == 0x5450) {                                   // FIOCLEX, FIONCLEX
 		cur_proc()->files->cloexec[fd] = cmd == 0x5451;
 		r = 0;
-	} else if (cmd == 0x5421 && !(f->ops && f->ops->ioctl)) {
+	} else if (cmd == 0x5421) {
 		int v;
 		r = get_user(v, (int *)arg);
 		if (!r)
@@ -1695,10 +1698,11 @@ static i64 sys_membarrier(int cmd)
 	return 0;
 }
 static i64 no_xattr(void) { return -EOPNOTSUPP; }
-static i64 no_socket(void) { return -EAFNOSUPPORT; }
 
 // ---- the table --------------------------------------------------------------------------
 
+i64 sys_socket(), sys_connect(), sys_accept(), sys_accept4(), sys_sendto(), sys_recvfrom(), sys_sendmsg(), sys_recvmsg(), sys_sendmmsg(), sys_recvmmsg(),
+    sys_shutdown(), sys_bind(), sys_listen(), sys_getsockname(), sys_getpeername(), sys_socketpair(), sys_setsockopt(), sys_getsockopt();
 i64 sys_futex(), sys_execveat(), sys_poll(), sys_ppoll(), sys_select(), sys_pselect6(), sys_epoll_create1(), sys_epoll_ctl(), sys_epoll_wait(),
 	sys_epoll_pwait(), sys_epoll_pwait2(), sys_eventfd2(), sys_timerfd_create(), sys_timerfd_settime(), sys_timerfd_gettime(), sys_signalfd4(),
 	sys_clock_gettime(), sys_clock_getres(), sys_clock_settime(), sys_clock_nanosleep(), sys_nanosleep(), sys_restart_syscall(), sys_alarm(),
@@ -1716,7 +1720,9 @@ static const call table[] = {
 	S(16, sys_ioctl), S(17, sys_pread64), S(18, sys_pwrite64), S(19, sys_readv), S(20, sys_writev), S(21, sys_access), S(22, sys_pipe),
 	S(23, sys_select), S(24, sys_sched_yield), S(25, sys_mremap), S(26, sys_msync), S(27, sys_mincore), S(28, sys_madvise), S(32, sys_dup),
 	S(33, sys_dup2), S(34, sys_pause), S(35, sys_nanosleep), S(36, sys_getitimer), S(37, sys_alarm), S(38, sys_setitimer), S(39, sys_getpid),
-	S(40, sys_sendfile), S(41, no_socket), S(53, no_socket), S(56, sys_clone), S(57, sys_fork), S(58, sys_vfork), S(59, sys_execve), S(60, sys_exit),
+	S(40, sys_sendfile), S(41, sys_socket), S(42, sys_connect), S(43, sys_accept), S(44, sys_sendto), S(45, sys_recvfrom),
+	S(46, sys_sendmsg), S(47, sys_recvmsg), S(48, sys_shutdown), S(49, sys_bind), S(50, sys_listen), S(51, sys_getsockname), S(52, sys_getpeername),
+	S(53, sys_socketpair), S(54, sys_setsockopt), S(55, sys_getsockopt), S(56, sys_clone), S(57, sys_fork), S(58, sys_vfork), S(59, sys_execve), S(60, sys_exit),
 	S(61, sys_wait4), S(62, sys_kill), S(63, sys_uname), S(72, sys_fcntl), S(73, sys_flock), S(74, sys_fsync), S(75, sys_fdatasync),
 	S(76, sys_truncate), S(77, sys_ftruncate), S(79, sys_getcwd), S(80, sys_chdir), S(81, sys_fchdir), S(82, sys_rename), S(83, sys_mkdir),
 	S(84, sys_rmdir), S(85, sys_creat), S(86, sys_link), S(87, sys_unlink), S(88, sys_symlink), S(89, sys_readlink), S(90, sys_chmod),
@@ -1741,8 +1747,8 @@ static const call table[] = {
 	S(262, sys_newfstatat), S(263, sys_unlinkat), S(264, sys_renameat), S(265, sys_linkat), S(266, sys_symlinkat), S(267, sys_readlinkat),
 	S(268, sys_fchmodat), S(269, sys_faccessat), S(270, sys_pselect6), S(271, sys_ppoll), S(273, sys_set_robust_list), S(277, zero),
 	S(280, sys_utimensat), S(281, sys_epoll_pwait), S(282, sys_signalfd), S(283, sys_timerfd_create), S(284, sys_eventfd), S(285, sys_fallocate),
-	S(286, sys_timerfd_settime), S(287, sys_timerfd_gettime), S(289, sys_signalfd4), S(290, sys_eventfd2), S(291, sys_epoll_create1), S(292, sys_dup3),
-	S(293, sys_pipe2), S(295, sys_preadv), S(296, sys_pwritev), S(297, sys_rt_tgsigqueueinfo), S(302, sys_prlimit64), S(306, sys_syncfs),
+	S(286, sys_timerfd_settime), S(287, sys_timerfd_gettime), S(288, sys_accept4), S(289, sys_signalfd4), S(290, sys_eventfd2), S(291, sys_epoll_create1), S(292, sys_dup3),
+	S(293, sys_pipe2), S(295, sys_preadv), S(296, sys_pwritev), S(297, sys_rt_tgsigqueueinfo), S(299, sys_recvmmsg), S(307, sys_sendmmsg), S(302, sys_prlimit64), S(306, sys_syncfs),
 	S(309, sys_getcpu), S(315, sys_sched_getattr), S(316, sys_renameat2), S(318, sys_getrandom), S(319, sys_memfd_create), S(322, sys_execveat),
 	S(324, sys_membarrier), S(326, sys_copy_file_range), S(327, sys_preadv2), S(328, sys_pwritev2), S(332, sys_statx), S(435, sys_clone3),
 	S(436, sys_close_range), S(437, sys_openat2), S(439, sys_faccessat2), S(441, sys_epoll_pwait2), S(452, sys_fchmodat2),

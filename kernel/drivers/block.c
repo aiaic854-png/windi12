@@ -544,7 +544,6 @@ static bool in_use(struct blockdev *d)
 
 static void unregister_dev(struct blockdev *d)
 {
-	extern void dev_unregister(const char *name);
 	struct blockdev **p = &blockdevs;
 	while (*p && *p != d)
 		p = &(*p)->next;

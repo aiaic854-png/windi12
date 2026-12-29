@@ -9,7 +9,7 @@ with files you need.
 | | How it's tested |
 |---|---|
 | Start with BIOS and UEFI, from CD, USB stick and disk | `cd-bios` `cd-uefi` `stick-bios` `stick-uefi` `install-*` |
-| Memory, processes, threads, signals, timers, pipes, files, locks: 30 groups of checks, which give the same results on Linux | `tests/basic.c`, part of nearly every test |
+| Memory, processes, threads, signals, timers, pipes, sockets, terminals, files, locks: 34 groups of checks, which give the same results on Linux | `tests/basic.c`, part of nearly every test |
 | SATA, NVMe, virtio, IDE and USB disks | `sata` `nvme-1k` `virtio-ext2` `ide` `usb`, each followed by `e2fsck` on another system |
 | Heavy load, meaningless system calls from an ordinary user, no memory left | `hard-4cpu` `hard-2cpu` |
 | Damaged file systems and damaged program files | `damage` |
@@ -21,12 +21,12 @@ out a USB stick; the start menu with safe start and recovery; a fault inside the
 
 ## Doesn't work yet
 
-- **No network**: no cable, no Wi-Fi, no sockets, not even between programs of the same computer.
+- **No network**: no cable, no Wi-Fi, no TCP/IP. Sockets work only between programs of the
+  same computer.
 - **No desktop**: the picture is a plain framebuffer, without help from the graphics card.
   Windi's Plasma desktop doesn't run on this kernel.
 - No sound, Bluetooth, printers, cameras; no sleep mode, no battery display.
-- No pseudo terminals (`tmux`, `ssh`, terminal windows), no `inotify`, no `sysfs`, no swap,
-  no extended attributes, no containers.
+- No `inotify`, no `sysfs`, no swap, no extended attributes, no containers.
 - ext4 can only be read. FAT, NTFS and exFAT can't be read at all.
 - Keyboard layout: US English only.
 - No Secure Boot (it has to be off), no computers without x86-64, at most 32 processors.
@@ -43,6 +43,6 @@ out a USB stick; the start menu with safe start and recovery; a fault inside the
 ## Next steps, in this order
 
 1. Try it on real computers and collect what fails.
-2. Network: a driver for common cards, TCP/IP, sockets.
-3. Pseudo terminals, sockets between programs, `sysfs`.
+2. Network: drivers for common cards, TCP/IP.
+3. `sysfs` and `inotify`, which larger programs expect.
 4. Graphics: a program that draws windows on `/dev/fb0` or a small DRM driver, then Qt.

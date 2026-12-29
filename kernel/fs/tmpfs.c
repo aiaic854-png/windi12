@@ -310,15 +310,30 @@ static struct inode *dev_dir(const char **name)           // makes "input" for "
 	return dir;
 }
 
-void dev_register_char(u32 rdev, const char *name, u32 mode, const struct file_ops *ops)
+int dev_node(const char *name, u32 mode, u32 rdev, u32 uid, u32 gid)
+{
+	struct inode *dir = dev_dir(&name), *i = tmpfs_create(dir, name, strlen(name), S_IFCHR | mode, rdev);
+	if (IS_ERR(i))
+		return PTR_ERR(i);
+	i->uid = uid;
+	i->gid = gid;
+	inode_put(i);
+	return 0;
+}
+
+void dev_driver(u32 rdev, const struct file_ops *ops)     // without a name in /dev
 {
 	struct cdev *c = kmalloc(sizeof *c);
 	ASSERT(c);
 	*c = (struct cdev){ cdevs, rdev, ops };
 	cdevs = c;
-	struct inode *dir = dev_dir(&name), *i = tmpfs_create(dir, name, strlen(name), S_IFCHR | mode, rdev);
-	ASSERT(!IS_ERR(i));
-	inode_put(i);
+}
+
+void dev_register_char(u32 rdev, const char *name, u32 mode, const struct file_ops *ops)
+{
+	dev_driver(rdev, ops);
+	if (dev_node(name, mode, rdev, 0, 0))
+		panic("no memory for /dev/%s", name);
 }
 
 void dev_register_block(struct blockdev *b)
@@ -334,23 +349,30 @@ void dev_register_block(struct blockdev *b)
 	}
 }
 
+static struct dentry *known(struct dentry *at, struct inode *dir, const char *name)     // a name that was looked up before
+{
+	struct dentry *d, *r = NULL;
+	list_for(d, &at->children, siblings) {
+		if (at->inode == dir ? !strcmp(d->name, name) : S_ISDIR(d->inode->mode) && (r = known(d, dir, name)))
+			return at->inode == dir ? d : r;
+	}
+	return NULL;
+}
+
 void dev_unregister(const char *name)
 {
-	struct inode *dir = devfs->root->inode;
+	struct inode *dir = dev_dir(&name);
 	struct tnode *n = find(dir, name, strlen(name));
-	if (n) {
-		n->inode->nlink--;
-		erase(dir, n);
+	if (!n)
+		return;
+	struct dentry *d = known(devfs->root, dir, name); // don't find it by its old name
+	if (d) {
+		dget(d);
+		dentry_drop(d);
+		dput(d);
 	}
-	struct dentry *d;                                 // and don't find it by its old name
-	list_for(d, &devfs->root->children, siblings) {
-		if (!strcmp(d->name, name)) {
-			dget(d);
-			dentry_drop(d);
-			dput(d);
-			break;
-		}
-	}
+	n->inode->nlink--;
+	erase(dir, n);
 }
 
 void devfs_link(const char *name, const char *target)

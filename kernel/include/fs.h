@@ -212,9 +212,14 @@ struct inode *tmpfs_anon(u64 size);                       // a file nobody can s
 struct file *anon_file(const char *name, const struct file_ops *ops, void *priv, u32 flags);
 extern const struct file_ops pipe_fops;
 int pipe_pair(int fds[2], u32 flags);
+struct iovec { void *base; u64 len; };
+i64 sock_rwv(struct file *f, struct iovec *v, int cnt, u32 flags, bool write);
 int pipe_wait_room(struct file *f, size_t n);          // until n bytes fit in one piece
 int fifo_open(struct inode *ino, struct file *f);
 void pipe_free(struct inode *ino);
+int dev_node(const char *name, u32 mode, u32 rdev, u32 uid, u32 gid);
+void dev_driver(u32 rdev, const struct file_ops *ops);
+void dev_unregister(const char *name);
 void dev_register_char(u32 rdev, const char *name, u32 mode, const struct file_ops *ops);
 void dev_register_block(struct blockdev *b);
 void devfs_link(const char *name, const char *target);

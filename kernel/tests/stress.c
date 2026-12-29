@@ -6,17 +6,25 @@
 #include <fcntl.h>
 #include <grp.h>
 #include <pthread.h>
+#include <pty.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/epoll.h>
+#include <sys/eventfd.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/time.h>
+#include <sys/uio.h>
+#include <sys/un.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -212,18 +220,37 @@ static void fuzz(int id)
 			dup2(null, 0), dup2(null, 1), dup2(null, 2);
 			char *m = mmap(0, 65536, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 			for (int i = 0; i < 65536; i++) m[i] = rnd();
+			int sp[2];                        // something to call them on: numbers 3 to about 20
+			for (int k = 1; k < 6; k++) if (k < 3 || k == 5) (void)!socketpair(AF_UNIX, k | SOCK_NONBLOCK * (rnd() & 1), 0, sp);
+			int ls = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0);
+			bind(ls, (void *)&(struct sockaddr_un){ AF_UNIX, "sock" }, sizeof(struct sockaddr_un));
+			listen(ls, 3);
+			connect(socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0), (void *)&(struct sockaddr_un){ AF_UNIX, "sock" }, sizeof(struct sockaddr_un));
+			int ptm = open("/dev/ptmx", O_RDWR | O_NONBLOCK), zero = 0;
+			ioctl(ptm, TIOCSPTLCK, &zero);
+			ioctl(ptm, TIOCGPTPEER, O_RDWR | O_NONBLOCK);
+			(void)!pipe2(sp, O_NONBLOCK), epoll_create1(0), eventfd(1, EFD_NONBLOCK), open("f", O_RDWR | O_CREAT, 0600);
 			strcpy(m, "f");
+			for (int k = 0; k < 8; k++) {     // some of it looks like buffers and headers of messages
+				struct iovec *v = (void *)(m + 12288 + k * 512);
+				for (int j = 0; j < 4; j++) v[j] = (struct iovec){ m + rnd() % 65536, rnd() % 3000 };
+				struct msghdr *h = (void *)(m + 20480 + k * 4096);
+				*h = (struct msghdr){ .msg_iov = v, .msg_iovlen = rnd() % 5, .msg_control = m + 16384, .msg_controllen = rnd() % 64 };
+			}
+			struct cmsghdr *ch = (void *)(m + 16384);
+			*ch = (struct cmsghdr){ .cmsg_len = CMSG_LEN(8), .cmsg_level = SOL_SOCKET, .cmsg_type = SCM_RIGHTS };
+			((int *)CMSG_DATA(ch))[0] = 3, ((int *)CMSG_DATA(ch))[1] = 4;
 			strcpy(m + 4096, "/proc/self/fd/0");
 			strcpy(m + 8192, ".");
 			for (int i = 0; i < 4000; i++) {
 				long a[6];
-				int nr = rnd() % 460;
+				int nr = rnd() % 4 ? rnd() % 460 : 41 + rnd() % 15;
 				if (nr == SYS_exit || nr == SYS_exit_group || nr == SYS_pause || nr == SYS_rt_sigreturn || nr == SYS_vfork) continue;
 				for (int k = 0; k < 6; k++)
 					switch (rnd() % 12) {
 					case 0: a[k] = 0; break;
 					case 1: a[k] = -1; break;
-					case 2: a[k] = rnd() % 16; break;
+					case 2: a[k] = rnd() % 24; break;
 					case 3: a[k] = 1ul << rnd() % 64; break;
 					case 4: a[k] = (long)m; break;
 					case 5: a[k] = (long)m + 4096 * (rnd() % 16); break;
@@ -234,6 +261,7 @@ static void fuzz(int id)
 					case 10: a[k] = (long)rnd() << 32 | rnd(); break;
 					default: a[k] = rnd() % 4096;
 					}
+				if (rnd() % 2) a[0] = 3 + rnd() % 20;
 				if ((nr == SYS_kill || nr == SYS_tkill || nr == SYS_tgkill) && (int)a[0] <= 1) continue;
 				syscall(nr, a[0], a[1], a[2], a[3], a[4], a[5]);
 			}
@@ -245,6 +273,48 @@ static void fuzz(int id)
 		while (waitpid(c, &s, WNOHANG) == 0) { usleep(2000); if (now() - t > 20) DIE("process %d can't be ended", c); if (now() - t > 3) kill(c, SIGKILL); }
 		kill(-c, SIGKILL);
 		seed += c;
+	}
+}
+
+// two programs and a socket, or a terminal, between them
+static void ipc(int id)
+{
+	static char out[70000], in[70000];
+	while (now() < until) {
+		int s[2], type = (int[]){ SOCK_STREAM, SOCK_SEQPACKET, SOCK_DGRAM }[rnd() % 3], total = 1 + rnd() % 60;
+		unsigned long start = seed;
+		if (id % 2) {
+			if (openpty(&s[0], &s[1], 0, 0, 0)) DIE("openpty");
+			struct termios t;
+			tcgetattr(s[1], &t);
+			cfmakeraw(&t);
+			tcsetattr(s[1], TCSANOW, &t);
+			type = SOCK_STREAM;
+		} else if (socketpair(AF_UNIX, type, 0, s)) DIE("socketpair");
+		pid_t c = fork();
+		if (c < 0) DIE("fork");
+		if (!c) {                                 // sends pieces of random length
+			close(s[0]);
+			for (int i = 0; i < total; i++) {
+				int n = 1 + rnd() % (id % 2 ? 9000 : 60000);
+				for (int k = 0; k < n; k++) out[k] = i + k;
+				for (int k = 0, r; k < n; k += r) if ((r = write(s[1], out + k, n - k)) <= 0) DIE("write %d", n);
+			}
+			if (id % 2 && read(s[1], in, 1) != 1) DIE("the end");       // a terminal forgets what is unread
+			_exit(0);
+		}
+		close(s[1]);
+		seed = start;
+		for (int i = 0; i < total; i++) {
+			int n = 1 + rnd() % (id % 2 ? 9000 : 60000), k = 0, r;
+			while (k < n && (r = read(s[0], in + k, type == SOCK_STREAM ? n - k : (int)sizeof in)) > 0) k += r;
+			if (k != n) DIE("%d instead of %d bytes", k, n);
+			for (k = 0; k < n; k++) if (in[k] != (char)(i + k)) DIE("wrong byte");
+		}
+		if (id % 2 && write(s[0], "x", 1) != 1) DIE("the end");
+		int st;
+		if (waitpid(c, &st, 0) != c || st) DIE("status %x", st);
+		close(s[0]);
 	}
 }
 
@@ -260,7 +330,7 @@ static void oom(int id)                                           // takes all m
 }
 
 static const struct { const char *name; void (*fn)(int); int copies; } parts[] = {
-	{ "files", files, 4 }, { "memory", memory, 3 }, { "procs", procs, 3 }, { "threads", threads, 2 }, { "fuzz", fuzz, 3 }, { "oom", oom, 1 },
+	{ "files", files, 4 }, { "memory", memory, 3 }, { "procs", procs, 3 }, { "threads", threads, 2 }, { "fuzz", fuzz, 3 }, { "ipc", ipc, 4 }, { "oom", oom, 1 },
 };
 
 int main(int argc, char **argv)

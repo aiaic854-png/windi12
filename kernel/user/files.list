@@ -19,6 +19,7 @@
 # disks
 /usr/sbin/{mke2fs,mkfs.ext2,e2fsck,fsck.ext2,dumpe2fs,tune2fs,debugfs,resize2fs,badblocks,e2label,sfdisk,fdisk,blkid,blockdev,wipefs,losetup}
 /usr/bin/{lsattr,chattr}
+/usr/bin/{script,logger}
 /usr/bin/{clear,reset,tput}
 /usr/sbin/{useradd,userdel,usermod,groupadd,chpasswd}
 /etc/default/useradd

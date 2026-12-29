@@ -7,8 +7,8 @@ if [ -e /etc/windi-installed ]; then       # started from the disk: use the syst
 else
   mke2fs -q -F -t ext3 "/dev/$disk" 2>/dev/null; mount -t ext3 "/dev/$disk" /mnt; cd /mnt || exit 1
 fi
-/tests/stress "$t" files memory procs threads; a=$?
-/tests/stress "$t" fuzz files; b=$?
+/tests/stress "$t" files memory procs threads ipc; a=$?
+/tests/stress "$t" fuzz files ipc; b=$?
 /tests/stress 5 oom procs; c=$?
 free -m | sed -n 2p; cd /; rm -rf /var/hard
 [ -e /etc/windi-installed ] || { umount /mnt || echo "FAIL umount"; e2fsck -fn "/dev/$disk" | tail -1; }

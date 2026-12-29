@@ -9,6 +9,7 @@
 #include <math.h>
 #include <poll.h>
 #include <pthread.h>
+#include <pty.h>
 #include <sched.h>
 #include <setjmp.h>
 #include <signal.h>
@@ -25,6 +26,8 @@
 #include <sys/resource.h>
 #include <sys/select.h>
 #include <sys/signalfd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
 #include <sys/syscall.h>
@@ -33,6 +36,7 @@
 #include <sys/uio.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -882,10 +886,254 @@ static void t_proc(void)
 	CHECK(syscall(SYS_getrandom, &r1, 8, 0) == 8 && syscall(SYS_getrandom, &r2, 8, 0) == 8 && r1 != r2);
 }
 
+// ---- sockets and pseudo terminals ----------------------------------------------------------
+
+static int un(struct sockaddr_un *a, const char *name, int abstract)
+{
+	memset(a, 0, sizeof *a);
+	a->sun_family = AF_UNIX;
+	if (abstract)
+		return 2 + 1 + snprintf(a->sun_path + 1, 100, "%s", name);
+	snprintf(a->sun_path, sizeof a->sun_path, "%s", name);
+	return sizeof *a;
+}
+
+static void t_socketpair(void)
+{
+	int s[2], v;
+	char b[100];
+	struct ucred c;
+	socklen_t n = sizeof c;
+	CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, s) == 0);
+	CHECK(write(s[0], "hello", 5) == 5 && write(s[0], " you", 4) == 4);
+	CHECK(ioctl(s[1], FIONREAD, &v) == 0 && v == 9);
+	CHECK(recv(s[1], b, 3, MSG_PEEK) == 3 && !memcmp(b, "hel", 3));
+	CHECK(read(s[1], b, 7) == 7 && !memcmp(b, "hello y", 7) && read(s[1], b, 100) == 2);
+	FAILS(EAGAIN, recv(s[1], b, 1, MSG_DONTWAIT));
+	CHECK(getsockopt(s[0], SOL_SOCKET, SO_PEERCRED, &c, &n) == 0 && c.pid == getpid() && c.uid == geteuid());
+	struct pollfd p = { s[1], POLLIN | POLLOUT, 0 };
+	CHECK(poll(&p, 1, 0) == 1 && p.revents == POLLOUT);
+	pid_t pid = fork();
+	if (!pid) {                                               // much more than fits at once
+		close(s[1]);
+		char *big = malloc(3000000);
+		for (int i = 0; i < 3000000; i++)
+			big[i] = i * 7 % 251;
+		CHECKX(write(s[0], big, 3000000) == 3000000);
+		shutdown(s[0], SHUT_WR);
+		CHECKX(read(s[0], b, 1) == 1 && b[0] == '!');
+		_exit(0);
+	}
+	close(s[0]);
+	int at = 0, k;
+	char buf[7001];
+	while ((k = read(s[1], buf, sizeof buf)) > 0)
+		for (int i = 0; i < k; i++, at++)
+			CHECK(buf[i] == (char)(at * 7 % 251));
+	CHECK(k == 0 && at == 3000000 && write(s[1], "!", 1) == 1 && child_ok(pid));
+	signal(SIGPIPE, SIG_IGN);
+	FAILS(EPIPE, write(s[1], "x", 1));
+	CHECK(poll(&p, 1, 0) == 1 && p.revents & POLLHUP && p.revents & POLLIN);
+	close(s[1]);
+
+	CHECK(socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s) == 0 && fcntl(s[0], F_GETFD) == FD_CLOEXEC);
+	struct iovec io[2] = { { "ab", 2 }, { "cde", 3 } };
+	CHECK(writev(s[0], io, 2) == 5 && send(s[0], "second", 6, 0) == 6);
+	CHECK(read(s[1], b, 100) == 5 && !memcmp(b, "abcde", 5));     // packets stay packets
+	CHECK(recv(s[1], b, 2, MSG_TRUNC) == 6 && !memcmp(b, "se", 2));
+	struct timeval tv = { 0, 50000 };
+	CHECK(setsockopt(s[1], SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv) == 0);
+	double t0 = now();
+	FAILS(EAGAIN, read(s[1], b, 1));
+	CHECK(now() - t0 > .045 && now() - t0 < 2);
+	close(s[0]);
+	CHECK(read(s[1], b, 1) == 0);
+	close(s[1]);
+}
+
+static void t_fdpass(void)
+{
+	int s[2], p[2];
+	char b[16], ctl[CMSG_SPACE(sizeof(int)) + CMSG_SPACE(sizeof(struct ucred))];
+	CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, s) == 0 && pipe(p) == 0);
+	struct iovec io = { "f", 1 };
+	struct msghdr m = { .msg_iov = &io, .msg_iovlen = 1, .msg_control = ctl, .msg_controllen = CMSG_SPACE(sizeof(int)) };
+	struct cmsghdr *c = CMSG_FIRSTHDR(&m);
+	*c = (struct cmsghdr){ .cmsg_len = CMSG_LEN(sizeof(int)), .cmsg_level = SOL_SOCKET, .cmsg_type = SCM_RIGHTS };
+	memcpy(CMSG_DATA(c), &p[1], sizeof(int));
+	pid_t pid = fork();
+	if (!pid) {
+		CHECKX(sendmsg(s[0], &m, 0) == 1);
+		_exit(0);
+	}
+	int fd = -1;
+	CHECK(child_ok(pid) && close(p[1]) == 0);                 // now the only writing end is under way in the socket
+	memset(ctl, 0, sizeof ctl);
+	io.iov_base = b;
+	io.iov_len = sizeof b;
+	m.msg_controllen = sizeof ctl;
+	CHECK(recvmsg(s[1], &m, MSG_CMSG_CLOEXEC) == 1 && b[0] == 'f' && !(m.msg_flags & MSG_CTRUNC));
+	c = CMSG_FIRSTHDR(&m);
+	CHECK(c && c->cmsg_type == SCM_RIGHTS);
+	memcpy(&fd, CMSG_DATA(c), sizeof fd);
+	CHECK(fd >= 0 && fcntl(fd, F_GETFD) == FD_CLOEXEC && write(fd, "through", 7) == 7 && close(fd) == 0);
+	CHECK(read(p[0], b, 16) == 7 && read(p[0], b, 16) == 0);  // and then it is closed
+	int on = 1;                                               // who sent it?
+	CHECK(setsockopt(s[1], SOL_SOCKET, SO_PASSCRED, &on, sizeof on) == 0 && write(s[0], "w", 1) == 1);
+	m.msg_controllen = sizeof ctl;
+	CHECK(recvmsg(s[1], &m, 0) == 1 && (c = CMSG_FIRSTHDR(&m)) && c->cmsg_type == SCM_CREDENTIALS);
+	CHECK(((struct ucred *)CMSG_DATA(c))->pid == getpid() && ((struct ucred *)CMSG_DATA(c))->uid == geteuid());
+	// sockets inside sockets inside sockets, closed in one go
+	int last = p[0];
+	for (int i = 0; i < 200; i++) {
+		int q[2];
+		CHECK(socketpair(AF_UNIX, SOCK_DGRAM, 0, q) == 0);
+		io = (struct iovec){ "n", 1 };
+		m.msg_control = ctl;
+		m.msg_controllen = CMSG_SPACE(sizeof(int));
+		c = CMSG_FIRSTHDR(&m);
+		*c = (struct cmsghdr){ .cmsg_len = CMSG_LEN(sizeof(int)), .cmsg_level = SOL_SOCKET, .cmsg_type = SCM_RIGHTS };
+		memcpy(CMSG_DATA(c), &last, sizeof last);
+		if (sendmsg(q[0], &m, 0) != 1) {
+			CHECK(errno == ETOOMANYREFS);             // Linux allows only a few levels
+			close(q[0]);
+			close(q[1]);
+			break;
+		}
+		close(last);
+		close(q[0]);
+		last = q[1];
+	}
+	close(last);
+	close(s[0]);
+	close(s[1]);
+}
+
+static void t_sockets(void)
+{
+	struct sockaddr_un a, x;
+	char name[80], b[64];
+	socklen_t n;
+	snprintf(name, sizeof name, "sock-%d", getpid());
+	for (int abstract = 0; abstract < 2; abstract++) {
+		int len = un(&a, name, abstract), l = socket(AF_UNIX, SOCK_STREAM, 0), c = socket(AF_UNIX, SOCK_STREAM, 0), v;
+		FAILS(abstract ? ECONNREFUSED : ENOENT, connect(c, (void *)&a, len));
+		CHECK(bind(l, (void *)&a, len) == 0);
+		FAILS(ECONNREFUSED, connect(c, (void *)&a, len));     // nobody listens yet
+		CHECK(listen(l, 5) == 0);
+		int second = socket(AF_UNIX, SOCK_STREAM, 0);
+		FAILS(EADDRINUSE, bind(second, (void *)&a, len));
+		close(second);
+		pid_t pid = fork();
+		if (!pid) {
+			close(l);
+			usleep(20000);
+			CHECKX(connect(c, (void *)&a, len) == 0 && write(c, "ping", 4) == 4 && read(c, b, 64) == 4 && !memcmp(b, "pong", 4));
+			_exit(0);
+		}
+		close(c);
+		struct pollfd p = { l, POLLIN, 0 };
+		CHECK(poll(&p, 1, 3000) == 1 && p.revents == POLLIN);
+		n = sizeof x;
+		int s = accept(l, (void *)&x, &n);
+		CHECK(s >= 0 && n == 2 && read(s, b, 64) == 4 && !memcmp(b, "ping", 4) && write(s, "pong", 4) == 4);
+		CHECK(child_ok(pid) && read(s, b, 64) == 0);
+		n = sizeof x;
+		CHECK(getsockname(s, (void *)&x, &n) == 0 && n >= 7 && !memcmp(&x, &a, 7));
+		n = sizeof v;
+		CHECK(getsockopt(l, SOL_SOCKET, SO_ACCEPTCONN, &v, &n) == 0 && v == 1);
+		c = socket(AF_UNIX, SOCK_STREAM, 0);
+		CHECK(connect(c, (void *)&a, len) == 0);
+		FAILS(EISCONN, connect(c, (void *)&a, len));
+		close(l);                                             // with a connection nobody accepted
+		CHECK(recv(c, b, 1, 0) <= 0);
+		close(c);
+		close(s);
+		struct stat st;
+		if (!abstract)
+			CHECK(stat(name, &st) == 0 && S_ISSOCK(st.st_mode) && unlink(name) == 0);
+	}
+	// datagrams tell who sent them
+	struct sockaddr_un d1, d2;
+	int l1 = un(&d1, "one", 0), l2 = un(&d2, "two", 0), s1 = socket(AF_UNIX, SOCK_DGRAM, 0), s2 = socket(AF_UNIX, SOCK_DGRAM, 0);
+	CHECK(bind(s1, (void *)&d1, l1) == 0 && bind(s2, (void *)&d2, l2) == 0);
+	CHECK(sendto(s1, "abc", 3, 0, (void *)&d2, l2) == 3 && sendto(s1, "", 0, 0, (void *)&d2, l2) == 0);
+	n = sizeof x;
+	CHECK(recvfrom(s2, b, 64, 0, (void *)&x, &n) == 3 && !strcmp(x.sun_path, "one"));
+	CHECK(recv(s2, b, 64, 0) == 0);
+	CHECK(connect(s2, (void *)&d1, l1) == 0 && send(s2, "back", 4, 0) == 4 && recv(s1, b, 64, 0) == 4);
+	close(s1);
+	FAILS(ECONNREFUSED, send(s2, "x", 1, 0));
+	close(s2);
+	unlink("one");
+	unlink("two");
+	int pi[2];
+	CHECK(pipe(pi) == 0);
+	FAILS(ENOTSOCK, listen(pi[0], 1));
+	close(pi[0]);
+	close(pi[1]);
+}
+
+static void t_pty(void)
+{
+	int m, s, st;
+	char b[256], name[64];
+	struct winsize w = { 33, 99, 0, 0 };
+	CHECK(openpty(&m, &s, name, NULL, &w) == 0 && !strncmp(name, "/dev/pts/", 9) && isatty(s) && !strcmp(ttyname(s), name));
+	CHECK(write(m, "abx\177c\n", 6) == 6 && read(s, b, 99) == 4 && !memcmp(b, "abc\n", 4));      // with correcting
+	usleep(20000);
+	CHECK(read(m, b, 99) == 9 && !memcmp(b, "abx\b \bc\r\n", 9));
+	CHECK(write(s, "out\n", 4) == 4 && read(m, b, 99) == 5 && !memcmp(b, "out\r\n", 5));
+	close(s);
+	FAILS(EIO, read(m, b, 1));
+	close(m);
+	struct stat sb;
+	CHECK(stat(name, &sb) == -1);
+
+	pid_t p = forkpty(&m, NULL, NULL, &w);                    // a program with a terminal of its own
+	if (!p) {
+		struct winsize x;
+		int t = open("/dev/tty", O_RDWR);
+		signal(SIGINT, SIG_DFL);
+		if (t < 0 || ioctl(0, TIOCGWINSZ, &x) || x.ws_col != 99 || tcgetpgrp(0) != getpid())
+			_exit(1);
+		dprintf(t, "ready\n");
+		for (;;)
+			pause();
+	}
+	CHECK(p > 0 && read(m, b, 99) == 7 && !memcmp(b, "ready\r\n", 7));
+	CHECK(write(m, "\3", 1) == 1 && waitpid(p, &st, 0) == p && WIFSIGNALED(st) && WTERMSIG(st) == SIGINT);     // Ctrl-C
+	close(m);
+	p = forkpty(&m, NULL, NULL, NULL);
+	if (!p) {
+		signal(SIGHUP, SIG_DFL);
+		(void)!write(1, "x", 1);
+		for (;;)
+			pause();
+	}
+	CHECK(read(m, b, 99) == 1 && close(m) == 0 && waitpid(p, &st, 0) == p && WIFSIGNALED(st) && WTERMSIG(st) == SIGHUP);
+	p = forkpty(&m, NULL, NULL, NULL);                        // a lot of output arrives completely
+	if (!p) {
+		char line[80];
+		memset(line, 'l', 79);
+		line[79] = '\n';
+		for (int i = 0; i < 2000; i++)
+			for (int k = 0, r; k < 80; k += r)
+				if ((r = write(1, line + k, 80 - k)) <= 0)
+					_exit(1);
+		_exit(0);
+	}
+	long sum = 0, k;
+	while ((k = read(m, b, sizeof b)) > 0)
+		sum += k;
+	CHECK(sum == 2000 * 81 && errno == EIO && child_ok(p));
+	close(m);
+}
+
 #define T(n) { #n, t_##n }
 static const struct { const char *name; void (*fn)(void); } tests[] = {
 	T(mmap), T(mremap), T(protect), T(cow), T(stack), T(brk), T(filemap), T(fork), T(exec), T(groups), T(stop), T(orphan), T(ids), T(limits),
-	T(threads), T(thread_exit), T(fpu), T(signals), T(altstack), T(restart), T(timers), T(files), T(names), T(dirs), T(big), T(locks), T(pipes),
+	T(threads), T(thread_exit), T(fpu), T(signals), T(altstack), T(restart), T(timers), T(files), T(names), T(dirs), T(big), T(locks), T(pipes), T(socketpair), T(fdpass), T(sockets), T(pty),
 	T(epoll), T(badptr), T(proc),
 };
 

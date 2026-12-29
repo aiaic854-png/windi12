@@ -17,7 +17,7 @@ for ((r = 0; r < rounds; r++)); do
   mounted=$((mounted+1))
   { ls -lR /mnt; cat /mnt/a/* /mnt/many/*; echo x > /mnt/new; mkdir /mnt/a/n; cp /mnt/a/big /mnt/a/n/; mv /mnt/many/*7 /mnt/a/n/
     rm -rf /mnt/many /mnt/a/b; truncate -s 5000 /mnt/a/big; echo y >> /mnt/a/big; df /mnt; sync; } > /dev/null 2>&1
-  cd /tmp; umount /mnt || { echo "FAIL umount in round $r"; umount -l /mnt; }
+  umount /mnt || { echo "FAIL umount in round $r"; umount -l /mnt; }
 done
 echo "ok   $rounds damaged file systems, $mounted could be mounted"
 
