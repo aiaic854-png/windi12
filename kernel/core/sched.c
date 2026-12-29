@@ -181,6 +181,8 @@ void schedule(void)
 	struct thread *prev = c->cur, *next;
 	u64 now = now_ns();
 	ASSERT(c->locked && !prev->in_irq);
+	prev->stime += now - prev->stamp;                 // only while running, not while waiting
+	prev->stamp = now;
 	if (prev != c->idle) {
 		account(prev, now);
 		if (prev->state == T_RUNNING)
@@ -201,7 +203,7 @@ void schedule(void)
 	c->need_resched = false;
 	next->state = T_RUNNING;
 	next->cpu = c->id;
-	next->ran_at = now;
+	next->ran_at = next->stamp = now;
 	next->slice_used = 0;
 	if (next == prev) {
 		program_timer(c);

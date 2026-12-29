@@ -318,6 +318,9 @@ void kmain(struct boot_info *bi)
 	pci_init();
 	usb_init();
 	pci_probe();
+	extern void usb_settle(void);
+	if (!boot.initrd_size || cmdline_has("testdisk"))
+		usb_settle();                             // the disk we need may be a stick
 	mount_root();
 	kprintf("%lu MB of memory are free, starting the first program\n", mem.free >> 8);
 	start_init();
