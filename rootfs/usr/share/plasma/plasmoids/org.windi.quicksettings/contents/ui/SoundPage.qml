@@ -54,7 +54,7 @@ SubPage {
             visible: !(model.VirtualStream ?? false)
             Layout.fillWidth: true; Layout.leftMargin: 12
             spacing: 0
-            PC3.Label { text: app.model.Client?.properties["application.name"] ?? app.model.Client?.name ?? app.model.Name; textFormat: Text.PlainText; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
+            PC3.Label { text: app.model.Client?.properties["application.name"] ?? app.model.Client?.name ?? app.model.Name; textFormat: Text.PlainText; font { pixelSize: 12; capitalization: Font.Capitalize } elide: Text.ElideRight; Layout.fillWidth: true }
             SliderRow {
                 icon: app.model.Muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic"
                 label: i18n("Volume")
