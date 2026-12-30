@@ -1,0 +1,38 @@
+#!/bin/bash
+# Last step of the installer, run inside the new system: remove what only the
+# USB stick needs and adapt to what else is on this computer.
+rm -f /etc/sudoers.d/casper /usr/share/initramfs-tools/scripts/casper-bottom/62windi_live
+rm -f /usr/local/share/applications/calamares.desktop /usr/bin/windi-install
+rm -rf /etc/calamares
+
+# A spare copy of the signed loader in the standard place, for PCs that forget
+# their boot entries. An existing one (for example from Windows) is left alone.
+esp=/boot/efi/EFI
+if [ -e "$esp/ubuntu/shimx64.efi" ] && [ ! -e "$esp/BOOT/BOOTX64.EFI" ]; then
+  mkdir -p "$esp/BOOT"
+  cp "$esp/ubuntu/shimx64.efi" "$esp/BOOT/BOOTX64.EFI"
+  cp /usr/lib/shim/fbx64.efi "$esp/BOOT/" 2>/dev/null || true
+fi
+
+# Windows keeps the computer's clock in local time and Linux in UTC. With both on
+# one PC the time would jump by hours at every switch, so follow Windows.
+if [ -d "$esp/Microsoft" ] || os-prober 2>/dev/null | grep -qi windows; then
+  hwclock --systohc --localtime 2>/dev/null || printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
+fi
+
+# Started with "safe graphics"? Then the installed system needs it as well, or the
+# first start would end in a black screen.
+if grep -qw nomodeset /proc/cmdline; then
+  echo 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT nomodeset"' > /etc/default/grub.d/20-windi-safe-graphics.cfg
+  update-grub >/dev/null 2>&1 || true
+fi
+
+# Signing in without a password leaves nothing that could unlock saved passwords, so
+# don't ask for a second one at every start.
+if grep -qs '^User=.' /etc/sddm.conf /etc/sddm.conf.d/*; then
+  printf '[Wallet]\nEnabled=false\nFirst Use=false\n' > /etc/xdg/kwalletrc
+fi
+
+apt-get -y autoremove --purge >/dev/null 2>&1 || true
+rm -f /usr/lib/windi/after-install
+exit 0

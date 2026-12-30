@@ -1,0 +1,26 @@
+#!/bin/bash
+# Tells the user once a day when there are updates, then exits. The stock notifier
+# does the same but stays in memory all day. Security updates install by themselves.
+export LC_ALL="${LC_ALL:-${LANG:-C.UTF-8}}"
+grep -qw boot=casper /proc/cmdline && exit 0      # USB stick: nothing to update
+
+say() {  # icon, title, text, button, command for the button
+  local answer
+  answer="$(timeout 1h notify-send -a "App Store" -t 25000 -i "$1" --action=go="$4" --wait "$2" "$3")" || true
+  if [ "$answer" = go ]; then setsid $5 >/dev/null 2>&1 & fi
+}
+
+# a newer kernel than the running one is waiting for a restart
+newest="$(ls /boot/vmlinuz-* 2>/dev/null | sort -V | tail -1)"
+if [ -n "$newest" ] && [ "${newest#/boot/vmlinuz-}" != "$(uname -r)" ]; then
+  say system-reboot "Restart to finish updating" "Windi has installed updates that start working after a restart." "Restart..." \
+      "qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptReboot"
+  exit 0
+fi
+
+system="$(LC_ALL=C apt list --upgradable 2>/dev/null | grep -c 'upgradable from')"
+apps="$(timeout 2m flatpak remote-ls --updates --app --columns=application 2>/dev/null | grep -c .)"
+total=$(( system + apps ))
+[ "$total" -gt 0 ] || exit 0
+if [ "$total" = 1 ]; then text="1 update is ready to install."; else text="$total updates are ready to install."; fi
+say system-software-update "Updates are ready" "$text" "Show updates" "plasma-discover --mode Update"

@@ -1,12 +1,12 @@
 name: Build Windi ISO
 
-# Runs when a new windi12-source.tar.gz is uploaded, or by hand from the Actions tab.
-# The version comes from config/windi.conf inside the archive, and a version that is
-# already released is never overwritten.
+# Runs when config/windi.conf changes on main, or by hand from the Actions tab.
+# The version is OS_BUILD in that file. A version that is already released is never
+# overwritten: then there is nothing to do, and the run stops after the first step.
 on:
   push:
     branches: [main]
-    paths: ["windi12-source.tar.gz"]
+    paths: ["config/windi.conf"]
   workflow_dispatch:
 
 permissions:
@@ -24,31 +24,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unpack and read the version
+      - name: Read the version
         run: |
-          tar xzf windi12-source.tar.gz
-          version="$(. windi12/config/windi.conf && echo "$OS_BUILD")"
+          version="$(. config/windi.conf && echo "$OS_BUILD")"
           [ -n "$version" ] || { echo "::error::no OS_BUILD in config/windi.conf"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
           if gh release view "v$version" >/dev/null 2>&1; then
-            echo "::error::v$version is already released. Raise OS_BUILD in config/windi.conf, or delete that release first."
-            exit 1
+            echo "::notice::v$version is already released, so nothing was built. Raise OS_BUILD in config/windi.conf to make a new version."
+          else
+            echo "NEW=yes" >> "$GITHUB_ENV"
           fi
 
       - name: Install tools
+        if: env.NEW == 'yes'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q mmdebstrap squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin \
             mtools dosfstools librsvg2-bin ubuntu-keyring webp shellcheck python3-numpy python3-pil
 
       - name: Check the source
-        run: cd windi12 && ./scripts/check.sh
+        if: env.NEW == 'yes'
+        run: ./scripts/check.sh
 
       - name: Build
-        run: cd windi12 && sudo WITH_FIREFOX=yes ./build.sh
+        if: env.NEW == 'yes'
+        run: sudo WITH_FIREFOX=yes ./build.sh
 
       - name: Publish
+        if: env.NEW == 'yes'
         run: |
-          notes=windi12/docs/release-notes/$VERSION.md
+          notes=docs/release-notes/$VERSION.md
           if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
-          gh release create "v$VERSION" windi12/out/* --target "$GITHUB_SHA" --title "Windi 12 v$VERSION" "$@"
+          gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "Windi 12 v$VERSION" "$@"

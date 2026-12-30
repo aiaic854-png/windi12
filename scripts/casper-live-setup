@@ -1,0 +1,30 @@
+#!/bin/sh
+# Runs early in a USB-stick start (installed as a casper-bottom script), so these
+# things never exist on an installed system. Here /root is the new system's root.
+case "$1" in prereqs) echo ""; exit 0;; esac
+. /etc/casper.conf
+[ -n "$USERNAME" ] || exit 0
+mkdir -p /root/etc/polkit-1/rules.d "/root/home/$USERNAME/Desktop"
+cat > /root/etc/polkit-1/rules.d/49-windi-live.rules <<R
+polkit.addRule(function(action, subject) { if (subject.user == "$USERNAME") return polkit.Result.YES; });
+R
+cat > "/root/home/$USERNAME/Desktop/windi-install.desktop" <<R
+[Desktop Entry]
+Type=Application
+Name=Install Windi
+Name[es]=Instalar Windi
+Exec=windi-install
+Icon=windi-logo
+Categories=System;
+R
+chmod 755 "/root/home/$USERNAME/Desktop/windi-install.desktop"
+cp "/root/home/$USERNAME/Desktop/windi-install.desktop" /root/usr/share/applications/
+chroot /root chown -R "$USERNAME:$USERNAME" "/home/$USERNAME" || true
+printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > /root/etc/xdg/kscreenlockerrc
+# there is no password that could protect saved passwords, so don't ask for one
+printf '[Wallet]\nEnabled=false\nFirst Use=false\n' > /root/etc/xdg/kwalletrc
+# never sleep in the middle of an installation
+for p in AC Battery LowBattery; do
+  printf '[%s][SuspendAndShutdown]\nAutoSuspendAction=0\n\n[%s][Display]\nTurnOffDisplayWhenIdle=false\nDimDisplayWhenIdle=false\n\n' $p $p
+done > /root/etc/xdg/powerdevilrc
+exit 0

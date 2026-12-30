@@ -1,0 +1,24 @@
+#!/bin/bash
+# Opens Windows programs (.exe, .msi). Wine takes 2.4 GB on disk, so
+# Windi downloads it the first time it is needed instead of shipping it to everyone.
+title="Windows programs"
+if ! command -v wine >/dev/null; then
+  if grep -qw boot=casper /proc/cmdline; then
+    kdialog --title "$title" --icon windi-logo --msgbox "Windows programs need about 2.4 GB of disk space, more than fits while Windi runs from the USB stick. Install Windi first, then open this file again."
+    exit 0
+  fi
+  kdialog --title "$title" --icon windi-logo --yes-label "Set up" --no-label "Not now" --yesno \
+"This is a Windows program. To run it, Windi needs a free compatibility layer called Wine.
+
+It is about 470 MB to download and needs 2.4 GB of disk space. You only do this once.
+
+Many Windows programs work. Some don't: games with kernel anti-cheat, recent Adobe apps, and Microsoft Office from the Microsoft 365 installer." || exit 0
+  konsole --hide-menubar --hide-tabbar -p tabtitle="$title" -e pkexec /usr/lib/windi/install-wine
+  command -v wine >/dev/null || { kdialog --title "$title" --error "Wine was not installed. Check your internet connection and try again."; exit 1; }
+fi
+[ $# -gt 0 ] || { kdialog --title "$title" --msgbox "Windows programs are ready. Double-click any .exe or .msi file to run it."; exit 0; }
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-winemenubuilder.exe=d}"
+case "${1,,}" in
+  *.msi) exec wine msiexec /i "$1" ;;
+  *)     cd "$(dirname "$1")" && exec wine "$@" ;;
+esac

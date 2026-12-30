@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Programs
+Name[es]=Programas de Windows
+Comment=Run .exe and .msi files
+Exec=windi-run-exe %f
+Icon=wine
+MimeType=application/x-ms-dos-executable;application/x-msdos-program;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;application/x-ms-installer;
+Categories=System;
+StartupNotify=true

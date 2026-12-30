@@ -1,0 +1,21 @@
+#!/bin/sh
+# Stands in front of the real grub-install (see "boot loader" in customize.sh).
+#
+# Every PC has one spare start-up file, EFI/Boot/bootx64.efi. On a PC with Windows it is
+# Windows' own, and Ubuntu's grub-install replaces it without asking, at every update.
+# Leave it alone when it belongs to somebody else. Ours always has fbx64.efi next to it.
+esp=/boot/efi; bios=
+for a in "$@"; do
+  case "$a" in
+    --efi-directory=*) esp="${a#*=}" ;;
+    --target=i386-pc) bios=1 ;;
+    --no-extra-removable|--removable|--help|-h|--version|-V) exec /usr/sbin/grub-install.real "$@" ;;
+  esac
+done
+if [ -z "$bios" ]; then
+  spare="$(find "$esp" -maxdepth 3 -ipath '*/efi/boot/bootx64.efi' 2>/dev/null | head -n 1)"
+  if [ -n "$spare" ] && [ -z "$(find "$(dirname "$spare")" -maxdepth 1 -iname fbx64.efi)" ]; then
+    exec /usr/sbin/grub-install.real --no-extra-removable "$@"
+  fi
+fi
+exec /usr/sbin/grub-install.real "$@"

@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Windi project" }],
+        "Category": "System Information",
+        "Description": "Wi-Fi, Bluetooth, sound, brightness and more in one place",
+        "Icon": "configure",
+        "Id": "org.windi.quicksettings",
+        "License": "GPL-3.0-or-later",
+        "Name": "Quick Settings",
+        "Version": "0.2.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

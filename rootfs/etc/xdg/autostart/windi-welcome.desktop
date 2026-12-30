@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Name[es]=Bienvenida
+Comment=First steps with Windi
+Exec=windi-welcome --autostart
+Icon=windi-logo
+Categories=System;
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

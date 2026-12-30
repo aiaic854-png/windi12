@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for updates a few minutes after sign-in, then once a day
+
+[Timer]
+OnStartupSec=6min
+OnUnitActiveSec=1d
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Windi project" }],
+        "Category": "Application Launchers",
+        "Description": "Start button, search box and Start menu",
+        "Icon": "windi-logo",
+        "Id": "org.windi.start",
+        "License": "GPL-3.0-or-later",
+        "Name": "Windi Start",
+        "Version": "0.2.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

@@ -1,0 +1,9 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DontCheckDefaultBrowser": true,
+    "FirefoxHome": { "SponsoredTopSites": false, "SponsoredStories": false, "SponsoredPocket": false },
+    "Preferences": { "widget.gtk.rounded-bottom-corners.enabled": { "Value": true, "Status": "default" } }
+  }
+}

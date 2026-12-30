@@ -1,0 +1,8 @@
+// The stock settings only trust packages from a maker called "${distro_id}", which
+// is "Windi" here. The packages come from Ubuntu and Mozilla, so name them.
+Unattended-Upgrade::Origins-Pattern {
+	"origin=Ubuntu,archive=${distro_codename}-security";
+	"site=packages.mozilla.org";
+};
+// one small step at a time, so shutting down never has to wait long
+Unattended-Upgrade::MinimalSteps "true";

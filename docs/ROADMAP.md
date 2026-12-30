@@ -1,0 +1,33 @@
+# Roadmap
+
+Each version has one goal. Finish it, release it, show it, then start the next.
+
+## 0.1: it boots and looks right (done)
+- [x] Build script that makes a bootable ISO (BIOS, UEFI, Secure Boot)
+- [x] Own Start menu, taskbar, window frames, light and dark look, wallpapers
+- [x] Plain app names (Files, Photos, Calculator, Settings)
+- [x] Installer, tested from USB stick to first sign-in in a virtual machine
+
+## 0.2: fixed, lighter, friendlier (done)
+- [x] Quick Settings panel (Wi-Fi, Bluetooth, brightness, volume in one pop-up)
+- [x] Security updates that install by themselves, and a message when there are others
+- [x] Fewer packages, less firmware and fewer background programs
+
+## 0.3: premium (now)
+- [x] Own icons, wallpapers, window frames and lock screen
+- [x] Wi-Fi networks, Bluetooth devices and speakers inside Quick Settings
+- [x] Calendar and notifications behind the clock
+- [x] Popular apps with one click in Welcome
+- [x] Only the apps and settings pages people use
+- [ ] Tested on at least 5 real computers: Wi-Fi, sound, sleep, touchpad, screen brightness
+
+## 0.4: at home everywhere
+- [ ] Translate the Start menu, Quick Settings, Welcome and installer texts (English and Spanish first)
+- [ ] "Move from Windows" helper: copy documents, pictures and browser bookmarks from a Windows drive
+- [ ] Windi package archive, so installed computers get Windi updates and not only system updates
+- [ ] A public list of Windows programs that were tried, with results
+
+## 1.0: safe to recommend to family
+- [ ] Automatic restore point before every system update
+- [ ] 30 days of testing by 50+ people with no data-loss bug open
+- [ ] Final name and logo checked by a trademark lawyer

@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=Windi
+Description=Windi sign-in screen
+Author=Windi project
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=0.2.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=translations
+Theme-Id=windi
+Theme-API=2.0
+QtVersion=6

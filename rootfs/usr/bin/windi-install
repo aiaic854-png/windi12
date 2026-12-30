@@ -1,0 +1,5 @@
+#!/bin/bash
+# Starts the installer. Only useful on the USB stick.
+exec pkexec env DISPLAY="$DISPLAY" WAYLAND_DISPLAY="$WAYLAND_DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+  XAUTHORITY="$XAUTHORITY" QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-}" XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true \
+  calamares -D6

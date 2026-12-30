@@ -1,0 +1,19 @@
+# Windows-style shortcuts for new accounts. KDE only reads these from the user folder.
+[kwin]
+Window Maximize=Meta+Up\tMeta+PgUp,Meta+PgUp,Maximize Window
+Window Minimize=Meta+Down\tMeta+PgDown,Meta+PgDown,Minimize Window
+Window Quick Tile Top=none,Meta+Up,Quick Tile Window to the Top
+Window Quick Tile Bottom=none,Meta+Down,Quick Tile Window to the Bottom
+Overview=Meta+Tab\tMeta+W,Meta+W,Toggle Overview
+Walk Through Windows=Alt+Tab,Meta+Tab\tAlt+Tab,Walk Through Windows
+Walk Through Windows (Reverse)=Alt+Shift+Tab,Meta+Shift+Tab\tAlt+Shift+Tab,Walk Through Windows (Reverse)
+
+[services][org.kde.plasma-systemmonitor.desktop]
+_launch=Ctrl+Shift+Esc\tMeta+Esc
+
+[services][org.kde.krunner.desktop]
+_launch=Meta+R\tAlt+Space\tAlt+F2\tSearch
+
+# Spectacle also asks for Meta+R (record a region), which would take it away from Run
+[services][org.kde.spectacle.desktop]
+RecordRegion=Meta+Shift+R

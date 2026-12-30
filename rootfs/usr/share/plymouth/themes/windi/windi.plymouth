@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Windi
+Description=Windi start-up screen
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/windi
+ScriptFile=/usr/share/plymouth/themes/windi/windi.script

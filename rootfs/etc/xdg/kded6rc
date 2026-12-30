@@ -1,0 +1,9 @@
+# no yearly donation reminder and no background search for shared folders and proxies
+[Module-donationmessage]
+autoload=false
+
+[Module-smbwatcher]
+autoload=false
+
+[Module-wpad-detector]
+autoload=false

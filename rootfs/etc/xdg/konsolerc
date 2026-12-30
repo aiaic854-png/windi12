@@ -1,0 +1,11 @@
+[Desktop Entry]
+DefaultProfile=Windi.profile
+
+[KonsoleWindow]
+ShowMenuBarByDefault=false
+
+[TabBar]
+TabBarVisibility=ShowTabBarWhenNeeded
+
+[UiSettings]
+ColorScheme=

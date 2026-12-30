@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Windi mark: one ribbon of wind folded into a W. Original artwork, CC BY-SA 4.0 -->
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#5ff0e0"/><stop offset="1" stop-color="#12a5ea"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="1" x2="0.6" y2="0"><stop offset="0" stop-color="#0a63d8"/><stop offset="1" stop-color="#2fb4ff"/></linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#37b6ff"/><stop offset="1" stop-color="#2a63f0"/></linearGradient>
+    <linearGradient id="d" x1="0" y1="1" x2="0.7" y2="0"><stop offset="0" stop-color="#3b3fd8"/><stop offset="1" stop-color="#9a7bff"/></linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-width="21">
+    <path d="M91 97 C98 74 104 52 113 27" stroke="url(#d)"/>
+    <path d="M41 97 C49 76 56 60 65 41" stroke="url(#b)"/>
+    <path d="M65 41 C73 60 82 78 91 97" stroke="url(#c)"/>
+    <path d="M15 27 C22 52 31 76 41 97" stroke="url(#a)"/>
+  </g>
+</svg>

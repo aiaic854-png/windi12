@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Windi project" }],
+        "Category": "Date and Time",
+        "Description": "Time and date, with a calendar and your notifications",
+        "Icon": "preferences-system-time",
+        "Id": "org.windi.clock",
+        "License": "GPL-3.0-or-later",
+        "Name": "Windi Clock",
+        "Version": "0.3.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

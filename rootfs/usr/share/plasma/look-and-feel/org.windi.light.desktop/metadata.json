@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Windi project" }],
+        "Description": "Windi desktop, light",
+        "Id": "org.windi.light.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "Windi Light"
+    },
+    "X-Plasma-APIVersion": "2"
+}

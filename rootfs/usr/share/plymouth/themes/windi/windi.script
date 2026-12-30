@@ -1,0 +1,59 @@
+# Windi start-up screen: logo, five chasing dots, disk password prompt.
+Window.SetBackgroundTopColor(0.02, 0.03, 0.06);
+Window.SetBackgroundBottomColor(0.02, 0.03, 0.06);
+W = Window.GetWidth(); H = Window.GetHeight();
+
+logo.image = Image("logo.png");
+logo.size = Math.Min(170, H * 0.18);
+logo.image = logo.image.Scale(logo.size, logo.size);
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetPosition(W / 2 - logo.size / 2, H * 0.40 - logo.size / 2, 10);
+
+dot.image = Image("dot.png");
+for (i = 0; i < 5; i++) dots[i] = Sprite(dot.image);
+tick = 0; asking = 0;
+fun refresh() {
+    tick++;
+    for (i = 0; i < 5; i++) {
+        t = (tick - i * 5) % 90;
+        if (t < 0) t = t + 90;
+        p = t / 65;
+        if (p > 1) p = 1;
+        a = 3.14159 * 2 * (p - Math.Sin(6.28318 * p) / 9) - 1.5708;
+        dots[i].SetPosition(W / 2 + Math.Cos(a) * 20 - 3, H * 0.74 + Math.Sin(a) * 20 - 3, 10);
+        dots[i].SetOpacity(1 - asking);          // nothing to wait for while someone types
+    }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+prompt.sprite = Sprite(); bullets.sprite = Sprite(); note.sprite = Sprite();
+fun contains(text, piece) {
+    text = String(text); n = String(piece).Length();
+    for (at = 0; at + n <= text.Length(); at++) if (text.SubString(at, at + n) == piece) return 1;
+    return 0;
+}
+fun ask_password(text, count) {
+    asking = 1;
+    # the system asks for "disk luks-1f208a06-92f6-4010...", which helps nobody
+    if (contains(text, "disk") || contains(text, "luks")) text = "Type your disk password";
+    prompt.image = Image.Text(text, 1, 1, 1);
+    prompt.sprite.SetImage(prompt.image);
+    prompt.sprite.SetPosition(W / 2 - prompt.image.GetWidth() / 2, H * 0.56, 20);
+    stars = "";
+    for (i = 0; i < count; i++) stars += "* ";
+    bullets.image = Image.Text(stars + "_", 0.6, 0.85, 1);
+    bullets.sprite.SetImage(bullets.image);
+    bullets.sprite.SetPosition(W / 2 - bullets.image.GetWidth() / 2, H * 0.61, 20);
+    prompt.sprite.SetOpacity(1); bullets.sprite.SetOpacity(1);
+}
+fun normal() { asking = 0; prompt.sprite.SetOpacity(0); bullets.sprite.SetOpacity(0); }
+Plymouth.SetDisplayPasswordFunction(ask_password);
+Plymouth.SetDisplayNormalFunction(normal);
+fun message(text) {
+    if (contains(text, "bad password")) text = "That password is not right. Try again.";
+    else if (contains(text, "cryptsetup")) text = "";
+    note.image = Image.Text(text, 0.8, 0.85, 0.9);
+    note.sprite.SetImage(note.image);
+    note.sprite.SetPosition(W / 2 - note.image.GetWidth() / 2, H * 0.68, 20);
+}
+Plymouth.SetMessageFunction(message);

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Starts Phone Link at sign-in, but only for people who have paired a phone.
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+[ -s "$config/kdeconnect/trusted_devices" ] || exit 0
+
+# The phone icon in the tray keeps the service running, so new accounts don't have it. Add it once.
+if [ ! -e "$config/windi-phone-tray-done" ]; then
+    (
+        for _ in 1 2 3 4 5 6; do
+            sleep 5
+            out=$(dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'string:
+                panels().forEach(function (p) { p.widgets("org.kde.plasma.systemtray").forEach(function (tray) {
+                    var inner = desktopById(tray.readConfig("SystrayContainmentId")) || tray;
+                    inner.currentConfigGroup = ["General"];
+                    var items = String(inner.readConfig("extraItems")).split(",").filter(function (s) { return s.length > 0; });
+                    if (items.indexOf("org.kde.kdeconnect") < 0) { items.push("org.kde.kdeconnect"); inner.writeConfig("extraItems", items); inner.reloadConfig(); }
+                    print("added");
+                }); });' 2>/dev/null) || continue
+            case "$out" in *added*) touch "$config/windi-phone-tray-done"; exit 0 ;; esac
+        done
+    ) &
+fi
+for d in /usr/lib/x86_64-linux-gnu/libexec/kdeconnectd /usr/bin/kdeconnectd; do [ -x "$d" ] && exec "$d"; done

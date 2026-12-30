@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="shortcutReady" type="Bool">
+      <label>Win+A has been set up once; from then on the user's own choice counts</label>
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>

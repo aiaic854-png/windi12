@@ -1,0 +1,21 @@
+#!/bin/bash
+# --autostart: only the first time a user signs in (always on the USB stick)
+live=; grep -qw boot=casper /proc/cmdline && live=--live
+done_file="${XDG_CONFIG_HOME:-$HOME/.config}/windi-welcome-done"
+if [ "${1:-}" = --autostart ]; then
+  [ -z "$live" ] && [ -e "$done_file" ] && exit 0
+  mkdir -p "$(dirname "$done_file")"; touch "$done_file"
+fi
+if [ "${1:-}" = --autostart ] && grep -qw windi.check /proc/cmdline; then
+  # started from "Check this USB stick": tell the result once it is known
+  ( while systemctl is-active -q casper-md5check || [ ! -e /run/casper-md5check.json ]; do
+      systemctl is-failed -q casper-md5check && break; sleep 5
+    done
+    if grep -q '"result": *"pass"' /run/casper-md5check.json 2>/dev/null; then
+      kdialog --title "USB stick check" --icon dialog-ok --msgbox "No errors found. This stick is safe to install from."
+    else
+      kdialog --title "USB stick check" --error "This stick has errors. Write it again, or use another one, before you install."
+    fi ) &
+fi
+export QT_QUICK_CONTROLS_STYLE=org.kde.desktop
+exec /usr/lib/qt6/bin/qml -a widget -qwindowicon windi-logo /usr/share/windi/welcome/main.qml -- $live

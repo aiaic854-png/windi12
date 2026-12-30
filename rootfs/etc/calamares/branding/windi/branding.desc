@@ -1,0 +1,28 @@
+---
+componentName: windi
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1020px,660px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+  productName: "Windi 12"
+  shortProductName: "Windi"
+  version: "12"
+  shortVersion: "12"
+  versionedName: "Windi 12"
+  shortVersionedName: "Windi 12"
+  bootloaderEntryName: "Windi"
+images:
+  productLogo: "logo.png"
+  productIcon: "logo.png"
+  productWelcome: "welcome.png"
+style:
+  SidebarBackground: "#0a1024"
+  SidebarText: "#ffffff"
+  SidebarTextCurrent: "#ffffff"
+  SidebarBackgroundCurrent: "#3a60f2"
+slideshow: "show.qml"
+slideshowAPI: 2

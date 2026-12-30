@@ -1,0 +1,11 @@
+[Unit]
+Description=Try to add the Flathub app catalogue until it works
+ConditionPathExists=!/var/lib/windi/flathub-added
+ConditionPathExists=!/etc/flatpak/remotes.d/flathub.flatpakrepo
+
+[Timer]
+OnActiveSec=45s
+OnUnitInactiveSec=3min
+
+[Install]
+WantedBy=timers.target

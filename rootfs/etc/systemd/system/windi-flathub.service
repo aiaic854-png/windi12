@@ -1,0 +1,10 @@
+# Normally the catalogue is already in /etc/flatpak/remotes.d. This is the fallback
+# for ISOs that were built without a connection to flathub.org.
+[Unit]
+Description=Add the Flathub app catalogue as soon as there is internet
+ConditionPathExists=!/var/lib/windi/flathub-added
+ConditionPathExists=!/etc/flatpak/remotes.d/flathub.flatpakrepo
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'if flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; then mkdir -p /var/lib/windi && touch /var/lib/windi/flathub-added; else echo "flathub.org cannot be reached yet, trying again in a few minutes"; fi'

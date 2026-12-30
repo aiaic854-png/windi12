@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Windi project" }],
+        "Description": "The window frames of Windi",
+        "EnabledByDefault": true,
+        "License": "GPL-3.0-or-later",
+        "Name": "Windi"
+    },
+    "org.kde.kdecoration3": {
+        "blur": false,
+        "recommendedBorderSize": "None"
+    }
+}

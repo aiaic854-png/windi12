@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Name[es]=Bienvenida
+Comment=Gives windows opened by the QML runner (the Welcome app) a name and icon
+Exec=windi-welcome
+Icon=windi-logo
+NoDisplay=true

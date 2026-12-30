@@ -1,0 +1,173 @@
+# --- kernel and boot
+linux-image-generic
+# firmware for PCs and laptops. "minimal" stops the kernel from pulling in the full
+# set, which adds ~270 MB for servers and ARM chips
+linux-firmware-minimal
+linux-firmware-amd-graphics
+linux-firmware-amd-misc
+linux-firmware-broadcom-wireless
+linux-firmware-intel-graphics
+linux-firmware-intel-misc
+linux-firmware-intel-wireless
+linux-firmware-marvell-wireless
+linux-firmware-mediatek
+linux-firmware-misc
+linux-firmware-nvidia-graphics
+linux-firmware-qualcomm-wireless
+linux-firmware-realtek
+firmware-sof-signed
+initramfs-tools
+casper
+# makes the boot image faster than gzip, at install and after every kernel update
+zstd
+plymouth
+plymouth-label
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+grub2-common
+efibootmgr
+os-prober
+cryptsetup-initramfs
+
+# --- base system
+sudo
+locales
+tzdata
+console-setup
+keyboard-configuration
+dbus-user-session
+systemd-resolved
+systemd-timesyncd
+systemd-zram-generator
+network-manager
+wpasupplicant
+wireless-regdb
+ca-certificates
+curl
+gnupg
+pciutils
+usbutils
+udisks2
+upower
+power-profiles-daemon
+bluez
+# finds printers and other devices on the home network
+avahi-daemon
+libnss-mdns
+ipp-usb
+iio-sensor-proxy
+ntfs-3g
+exfatprogs
+btrfs-progs
+dosfstools
+ufw
+unattended-upgrades
+ubuntu-drivers-common
+bash-completion
+nano
+unzip
+7zip
+
+# --- graphics and sound
+# X.Org only draws the sign-in screen; the desktop itself runs on Wayland.
+# "modesetting" (inside the core package) drives every modern card, the two small
+# drivers are for very old PCs and for "safe graphics"
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-fbdev
+xserver-xorg-video-vesa
+x11-xserver-utils
+xauth
+libgl1-mesa-dri
+mesa-vulkan-drivers
+# video decoding on the graphics chip: less heat, longer battery life
+mesa-va-drivers
+intel-media-va-driver
+i965-va-driver
+pipewire-audio
+wireplumber
+libspa-0.2-bluetooth
+rtkit
+
+# --- desktop shell
+sddm
+plasma-desktop
+plasma-workspace
+plasma-session-wayland
+kwin-wayland
+plasma-nm
+plasma-pa
+powerdevil
+bluedevil
+kscreen
+kde-config-gtk-style
+breeze-gtk-theme
+breeze-cursor-theme
+kwin-style-breeze
+xdg-desktop-portal-kde
+xdg-user-dirs
+# opens links and files in the right app
+xdg-utils
+polkit-kde-agent-1
+pkexec
+kio-extras
+libmtp-runtime
+kde-cli-tools
+kdialog
+plasma-systemmonitor
+# has the "About this system" page of Settings
+kinfocenter
+plasma-firewall
+# opens the password store at sign-in, so Wi-Fi never asks for a second password
+libpam-kwallet5
+libpam-kwallet-common
+qml6-module-org-kde-kirigami
+qml6-module-qtquick-controls
+qml6-module-qtquick-effects
+qt6-svg-plugins
+qt6-image-formats-plugins
+
+# --- everyday apps
+dolphin
+ffmpegthumbs
+kdegraphics-thumbnailers
+konsole
+kwrite
+ark
+gwenview
+haruna
+kcalc
+kde-spectacle
+kdeconnect
+print-manager
+cups
+
+# --- app store
+plasma-discover
+plasma-discover-backend-flatpak
+# tells you when updates are ready
+libnotify-bin
+flatpak
+packagekit
+appstream
+
+# --- installer
+calamares
+squashfs-tools
+rsync
+
+# --- look (icons, wallpapers and themes are drawn by the scripts in assets/)
+kf6-breeze-icon-theme
+fonts-inter
+fonts-noto-core
+# Chinese, Japanese and Korean in one small file
+fonts-droid-fallback
+fonts-noto-color-emoji
+fonts-liberation
+
+# --- runs the small QML apps written for Windi
+qml-qt6
+qml6-module-org-kde-plasma-plasma5support
+qml6-module-org-kde-kirigamiaddons-components

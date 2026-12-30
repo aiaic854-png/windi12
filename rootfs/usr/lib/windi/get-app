@@ -1,0 +1,26 @@
+#!/bin/bash
+# get-app list            the store apps that are installed ("done ID") or being installed ("busy ID")
+# get-app install ID      install an app from Flathub without asking anything; ends when it is finished
+#
+# The work happens in a unit of its own, so it carries on when the window that asked for it
+# is closed. Apps are installed one after the other.
+case "${1:-}" in
+  list)
+    flatpak list --app --columns=application 2>/dev/null | sed -n 's/^\([A-Za-z0-9_.-]*\.[A-Za-z0-9_-]*\)$/done \1/p'
+    systemctl --user list-units --plain --no-legend 'windi-app-*.service' 2>/dev/null | sed -n 's/^windi-app-\([^ ]*\)\.service .*/busy \1/p' ;;
+  install)
+    id="${2:-}"; unit="windi-app-$id.service"
+    [[ "$id" =~ ^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$ ]] || { echo "usage: get-app install ID" >&2; exit 2; }
+    # not on the USB stick: apps would fill up the memory
+    if grep -qw boot=casper /proc/cmdline; then exit 3; fi
+    flatpak info "$id" >/dev/null 2>&1 && exit 0
+    if ! systemctl --user -q is-active "$unit"; then
+      [ "$(nmcli -g CONNECTIVITY general status 2>/dev/null)" = none ] && exit 4
+      systemd-run --user --quiet --collect --wait --unit="$unit" --description="Installing $id" \
+        flock "$XDG_RUNTIME_DIR/windi-apps.lock" flatpak install --system --noninteractive -y flathub "$id"
+    else
+      while systemctl --user -q is-active "$unit"; do sleep 2; done
+    fi
+    flatpak info "$id" >/dev/null 2>&1 ;;
+  *) echo "usage: get-app list | install ID" >&2; exit 2 ;;
+esac

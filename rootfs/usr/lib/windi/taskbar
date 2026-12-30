@@ -1,0 +1,12 @@
+#!/bin/bash
+# taskbar get | center | left: where the Start button and app icons sit
+script() { dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1"; }
+find='var bar = null, first = null;
+panels().forEach(function (p) { p.widgets().forEach(function (w) { if (w.type === "org.windi.start") bar = p; }); });
+if (bar) bar.widgets().forEach(function (w) { if (w.index === 0) first = w; });'
+case "${1:-}" in
+  get)    script "$find print(first && first.type !== 'org.kde.plasma.panelspacer' ? 'left' : 'center');" | tr -d ' \n' ;;
+  left)   script "$find if (first && first.type === 'org.kde.plasma.panelspacer') first.remove();" ;;
+  center) script "$find if (first && first.type !== 'org.kde.plasma.panelspacer') { var s = bar.addWidget('org.kde.plasma.panelspacer'); s.index = 0; }" ;;
+  *) echo "usage: taskbar get|center|left" >&2; exit 2 ;;
+esac

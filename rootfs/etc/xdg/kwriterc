@@ -1,0 +1,12 @@
+[General]
+Show welcome view for new window=false
+
+[KTextEditor View]
+Line Numbers=false
+Icon Bar=false
+Folding Bar=false
+Scroll Bar MiniMap=false
+Dynamic Word Wrap=true
+
+[KTextEditor Renderer]
+Word Wrap Marker=false

@@ -1,0 +1,5 @@
+#!/bin/sh
+# KDE's accessibility helper takes about 20 MB. Start it only for people who turned
+# something on in Settings > Accessibility (Settings starts it right away by itself).
+grep -qsE '^[A-Za-z]+=true' "${XDG_CONFIG_HOME:-$HOME/.config}/kaccessrc" && exec kaccess
+exit 0

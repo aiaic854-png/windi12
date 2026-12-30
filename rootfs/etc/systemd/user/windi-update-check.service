@@ -1,0 +1,8 @@
+[Unit]
+Description=Look for updates and tell the user
+ConditionPathExists=/usr/bin/notify-send
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/windi/update-check
+Nice=10

@@ -1,0 +1,6 @@
+# lock after 15 minutes without anyone at the PC
+[Daemon]
+Timeout=15
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/windi/login-background.webp

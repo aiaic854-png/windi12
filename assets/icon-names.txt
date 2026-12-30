@@ -1,0 +1,228 @@
+# glyph                   icon names that apps ask for (each also gets a "-symbolic" twin)
+# --- edit
+copy                      edit-copy edit-copy-path
+scissors                  edit-cut
+clipboard-text            edit-paste klipper clipboard
+trash                     edit-delete delete trash-empty user-trash edit-clear-history edit-delete-remove edit-clear-all
+backspace                 edit-clear edit-clear-locationbar-ltr edit-clear-locationbar-rtl
+arrow-u-up-left           edit-undo document-revert edit-reset
+arrow-u-up-right          edit-redo
+pencil-simple             edit-rename document-edit edit-entry editor open-for-editing draw-freehand edit
+selection-all             edit-select-all
+selection                 edit-select select-rectangular edit-select-none
+selection-inverse         edit-select-invert
+magnifying-glass          edit-find search system-search
+swap                      edit-find-replace swap-panels
+link                      edit-link link
+plus                      list-add add value-increase
+minus                     list-remove remove value-decrease
+chat-text                 edit-comment
+# --- files
+file                      document-new document-properties-blank
+folder-open               document-open document-open-folder folder-open
+folder-plus               folder-new folder-add
+clock-counter-clockwise   document-open-recent view-history folder-open-recent
+floppy-disk               document-save document-save-all
+floppy-disk-back          document-save-as
+info                      document-properties documentinfo help-about dialog-information data-information
+printer                   document-print printer
+file-magnifying-glass     document-print-preview document-preview view-preview dialog-icon-preview
+share-network             document-share emblem-shared
+paper-plane-tilt          document-send mail-send mail-sent
+export                    document-export
+download-simple           download document-import install
+upload-simple             upload-media
+x                         window-close dialog-close tab-close document-close dialog-cancel
+stop-circle               process-stop
+circle-notch              process-working
+sign-out                  application-exit gtk-quit system-log-out
+# --- go
+arrow-left                go-previous go-previous-view go-previous-view-page
+arrow-right               go-next go-next-view go-next-view-page go-jump
+arrow-up                  go-up go-parent-folder
+arrow-down                go-down
+house                     go-home home
+arrow-line-left           go-first go-first-view go-first-view-page
+arrow-line-right          go-last go-last-view go-last-view-page
+calendar-check            go-jump-today
+caret-up                  arrow-up pan-up arrow-up-double
+caret-down                arrow-down pan-down arrow-down-double
+caret-left                arrow-left pan-start
+caret-right               arrow-right pan-end
+# --- view
+arrows-clockwise          view-refresh folder-sync
+squares-four              view-list-icons view-grid
+list                      view-list-text application-menu show-menu
+rows                      view-list-details
+tree-view                 view-list-tree view-sidetree
+columns                   view-split-left-right split
+funnel                    view-filter
+sort-ascending            view-sort view-sort-ascending-name view-sort-ascending
+sort-descending           view-sort-descending-name view-sort-descending
+eye                       view-visible visibility view-hidden password-show-on
+eye-slash                 view-private hint password-show-off
+corners-out               view-fullscreen window-fullscreen
+corners-in                view-restore
+sidebar-simple            sidebar-collapse-left sidebar-expand-left view-left-close view-sidebar
+sidebar                   sidebar-collapse-right sidebar-expand-right view-right-close
+calendar-blank            view-calendar view-calendar-day view-calendar-month office-calendar
+calendar-dots             view-calendar-week view-calendar-upcoming-days
+magnifying-glass-plus     zoom-in
+magnifying-glass-minus    zoom-out
+frame-corners             zoom-fit-best zoom-fit-page zoom-original
+arrows-horizontal         zoom-fit-width
+arrows-vertical           zoom-fit-height
+qr-code                   view-barcode-qr
+images                    view-media-album-cover media-album-cover
+playlist                  view-media-playlist
+presentation-chart        view-presentation
+# --- menus, windows
+dots-three-vertical       overflow-menu
+dots-three                view-more view-more-horizontal
+dots-three-outline        overflow-menu-left overflow-menu-right
+gear-six                  configure settings-configure preferences-other
+sliders-horizontal        adjustlevels preferences-system-tweaks configure-toolbars
+keyboard                  configure-shortcuts input-keyboard keyboard-layout
+push-pin                  window-pin pin
+push-pin-slash            window-unpin unpin
+app-window                window-new window window-duplicate
+minus-square              window-minimize
+square                    window-maximize
+copy-simple               window-restore folder-templates
+desktop                   user-desktop virtual-desktops video-display monitor computer
+plus-circle               tab-new
+check                     dialog-ok dialog-ok-apply checkmark approved
+puzzle-piece              plugins preferences-plugin
+star                      favorite bookmark-new bookmarks favorites
+bookmark-simple           bookmark-remove bookmarks-organize
+question                  help-contents help-contextual question dialog-question
+lightbulb                 help-hint
+bug                       tools-report-bug
+heart                     help-donate donate love
+magic-wand                tools-wizard quickwizard
+terminal-window           dialog-scripts utilities-terminal system-run-terminal
+rocket-launch             system-run
+globe                     globe internet-services
+package                   package package-x-generic
+# --- power and session
+power                     system-shutdown system-shutdown-panel
+arrow-counter-clockwise   system-reboot object-rotate-left
+moon                      system-suspend weather-clear-night redshift-status-off
+snowflake                 system-suspend-hibernate system-hibernate
+lock-simple               system-lock-screen lock object-locked document-encrypt
+lock-simple-open          unlock object-unlocked
+users                     system-switch-user system-users view-group system-user-list
+user                      user user-identity avatar-default
+fingerprint               fingerprint fingerprint-gui
+password                  dialog-password
+key                       password-copy
+# --- media
+play                      media-playback-start media-playback-playing
+pause                     media-playback-pause media-playback-paused
+stop                      media-playback-stop media-playback-stopped
+skip-forward              media-skip-forward
+skip-back                 media-skip-backward
+fast-forward              media-seek-forward
+rewind                    media-seek-backward
+shuffle                   shuffle media-playlist-shuffle randomize
+repeat                    media-playlist-repeat
+repeat-once               media-playlist-repeat-song
+record                    media-record
+eject                     media-eject
+subtitles                 add-subtitle
+music-note                emblem-music view-media-track
+# --- pictures
+arrow-clockwise           object-rotate-right
+flip-horizontal           object-flip-horizontal
+flip-vertical             object-flip-vertical
+crop                      transform-crop
+resize                    transform-scale transform-crop-and-resize
+image                     edit-image photo
+highlighter-circle        draw-highlight
+paint-brush               draw-brush
+line-segment              draw-line
+arrow-up-right            draw-arrow open-link document-open-remote
+rectangle                 draw-rectangle
+circle                    draw-ellipse draw-circle
+text-t                    draw-text
+number-circle-one         draw-number
+eyedropper                color-picker
+palette                   color-management fill-color color-fill format-fill-color format-stroke-color
+camera                    camera-photo camera-on camera-ready
+video-camera              camera-video
+# --- text
+text-b                    format-text-bold
+text-italic               format-text-italic
+text-underline            format-text-underline
+text-strikethrough        format-text-strikethrough
+list-bullets              format-list-unordered
+list-numbers              format-list-ordered
+text-align-left           format-justify-left
+text-align-center         format-justify-center
+text-align-right          format-justify-right
+text-indent               format-indent-more
+text-outdent              format-indent-less
+translate                 translate languages preferences-desktop-locale-sym
+# --- status
+bell                      notifications notification-active preferences-desktop-notification-bell-sym notification-inactive
+bell-slash                notifications-disabled notification-disabled
+clock                     clock player-time appointment-new
+timer                     chronometer
+speaker-high              audio-volume-high player-volume audio-on audio-ready audio-volume-high-warning audio-volume-high-danger
+speaker-low               audio-volume-medium
+speaker-none              audio-volume-low
+speaker-x                 audio-volume-muted player-volume-muted audio-off
+microphone                audio-input-microphone microphone-sensitivity-high microphone-sensitivity-medium microphone-sensitivity-low irc-voice mic-on mic-ready
+microphone-slash          microphone-sensitivity-muted mic-off
+headphones                audio-headphones headphones audio-headset
+speaker-hifi              speaker audio-speakers audio-card
+sun                       brightness-high video-display-brightness display-brightness weather-clear brightness-low
+sun-dim                   brightness-medium low-brightness
+moon-stars                redshift-status-on redshift-status-day
+wifi-high                 network-wireless network-wireless-signal-excellent network-wireless-connected-100 network-wireless-on network-wireless-100 network-wireless-connected-75 network-wireless-75 network-wireless-signal-good network-wireless-connected
+wifi-medium               network-wireless-connected-50 network-wireless-50 network-wireless-signal-ok
+wifi-low                  network-wireless-connected-25 network-wireless-25 network-wireless-signal-weak
+wifi-none                 network-wireless-connected-00 network-wireless-0 network-wireless-signal-none network-wireless-acquiring
+wifi-slash                network-wireless-disconnected network-wireless-off network-wireless-offline
+wifi-x                    network-wireless-available
+desktop-tower             network-server
+network-x                 network-wired-unavailable network-wired-disconnected network-offline network-unavailable
+globe-simple-x            network-disconnect offline
+plugs-connected           network-connect
+shield-check              network-vpn security-high firewall-applet
+shield-warning            security-medium
+shield-slash              security-low
+airplane-tilt             network-flightmode-on flightmode-on airplane-mode
+broadcast                 network-wireless-hotspot
+bluetooth                 network-bluetooth bluetooth preferences-system-bluetooth-sym
+bluetooth-connected       network-bluetooth-activated bluetooth-active
+bluetooth-slash           network-bluetooth-inactive network-bluetooth-off bluetooth-disabled
+usb                       device-notifier drive-removable-media media-mount
+hard-drive                drive-harddisk
+device-mobile             smartphone kdeconnect-tray phone
+warning                   dialog-warning data-warning emblem-warning
+warning-circle            dialog-error data-error emblem-error
+check-circle              dialog-positive data-success emblem-success
+leaf                      battery-profile-powersave
+gauge                     battery-profile-performance speedometer
+scales                    battery-profile-balanced
+cloud                     folder-cloud state-sync
+mouse-simple              input-mouse
+hand-tap                  input-touchpad-on
+game-controller           input-gaming applications-games
+# --- places in side bars
+folder                    folder inode-directory
+file-text                 folder-documents
+download                  folder-download folder-downloads
+music-notes               folder-music
+image-square              folder-pictures
+film-strip                folder-videos
+house-simple              user-home
+users-three               folder-publicshare folder-public
+clock-user                folder-recent
+folder-star               folder-favorites
+trash-simple              user-trash-full
+network                   folder-network network-workgroup folder-remote
+arrow-square-out          tab-detach
+storefront                plasmadiscover-sym
+funnel-simple             view-filter-simple

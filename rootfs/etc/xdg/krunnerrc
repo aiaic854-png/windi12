@@ -1,0 +1,3 @@
+# the Start menu has its own "Search the web" line
+[Plugins]
+krunner_webshortcutsEnabled=false

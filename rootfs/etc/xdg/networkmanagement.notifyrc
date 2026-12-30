@@ -1,0 +1,6 @@
+# Quick Settings already shows this
+[Event/ConnectionActivated]
+Action=
+
+[Event/ConnectionDeactivated]
+Action=

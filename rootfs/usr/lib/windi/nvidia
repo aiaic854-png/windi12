@@ -1,0 +1,28 @@
+#!/bin/bash
+# nvidia check      prints "yes" when this PC has an NVIDIA card that still runs on the basic driver
+# nvidia setup      asks, then installs NVIDIA's own driver in a terminal window
+# nvidia install    the part that runs as administrator
+title="NVIDIA graphics"
+case "${1:-}" in
+  check)
+    grep -qw boot=casper /proc/cmdline && exit 0
+    [ -e /proc/driver/nvidia/version ] && exit 0
+    lspci -n -d 10de: | awk '$2 ~ /^03/ { print "yes"; exit }' ;;
+  setup)
+    kdialog --title "$title" --icon windi-settings --yes-label "Install" --no-label "Not now" --yesno \
+"This PC has an NVIDIA graphics card. NVIDIA's own driver makes games and 3D programs faster.
+
+It is about 400 MB to download, and the PC has to restart afterwards." || exit 0
+    konsole --hide-menubar --hide-tabbar -p tabtitle="$title" -e pkexec /usr/lib/windi/nvidia install
+    if dpkg -l 'nvidia-driver-*' 2>/dev/null | grep -q ^ii; then
+      kdialog --title "$title" --yes-label "Restart" --no-label "Later" --yesno "The driver is installed. Restart now to use it?" && exec qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptReboot
+    fi ;;
+  install)
+    export DEBIAN_FRONTEND=noninteractive
+    fail() { echo; echo "$1"; echo; read -rp "Press Enter to close this window. "; exit 1; }
+    echo "Looking for the right driver..."
+    apt-get -o DPkg::Lock::Timeout=600 update || fail "The package list could not be downloaded. Is this computer online?"
+    ubuntu-drivers install || fail "The driver could not be installed. Nothing has changed: the basic driver keeps working."
+    echo; echo "Done. This window closes by itself."; sleep 2 ;;
+  *) echo "usage: nvidia check | setup" >&2; exit 2 ;;
+esac

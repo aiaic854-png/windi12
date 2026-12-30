@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Name[es]=Bienvenida
+Comment=First steps with Windi
+Exec=windi-welcome
+Icon=windi-logo
+Categories=System;

@@ -1,0 +1,7 @@
+# the folders every new account gets (without Templates and Public, which stay empty for almost everyone)
+DESKTOP=Desktop
+DOWNLOAD=Downloads
+DOCUMENTS=Documents
+MUSIC=Music
+PICTURES=Pictures
+VIDEOS=Videos

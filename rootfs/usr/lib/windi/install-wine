@@ -1,0 +1,13 @@
+#!/bin/bash
+# Run through pkexec by windi-run-exe.
+export DEBIAN_FRONTEND=noninteractive
+# an update may be running in the background: wait for it instead of giving up
+apt=(apt-get -o DPkg::Lock::Timeout=600)
+fail() { echo; echo "$1"; echo; read -rp "Press Enter to close this window. "; exit 1; }
+echo "Setting up Windows program support..."
+dpkg --add-architecture i386          # many installers are still 32-bit
+"${apt[@]}" update || fail "The package list could not be downloaded. Is this computer online?"
+pkgs=(wine wine64)
+apt-cache show wine32:i386 >/dev/null 2>&1 && pkgs+=(wine32:i386)
+"${apt[@]}" install -y "${pkgs[@]}" || fail "Something went wrong while installing. The lines above say what."
+echo; echo "Done. This window closes by itself."; sleep 2

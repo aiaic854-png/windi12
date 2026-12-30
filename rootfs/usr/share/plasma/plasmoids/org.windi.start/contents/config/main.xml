@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="pinned" type="StringList">
+      <default>org.kde.dolphin.desktop,firefox.desktop,org.kde.falkon.desktop,org.kde.discover.desktop,systemsettings.desktop,org.kde.kwrite.desktop,org.kde.kcalc.desktop,org.kde.spectacle.desktop,org.kde.gwenview.desktop,org.kde.haruna.desktop,org.kde.konsole.desktop,org.kde.plasma-systemmonitor.desktop,org.kde.kdeconnect.app.desktop,windi-welcome.desktop</default>
+    </entry>
+    <entry name="showSearch" type="Bool"><default>true</default></entry>
+    <entry name="showTaskView" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

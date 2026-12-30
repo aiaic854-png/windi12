@@ -1,0 +1,158 @@
+/*
+    Windi Clock: the time in the taskbar; click it for notifications and a calendar.
+    SPDX-License-Identifier: GPL-3.0-or-later
+*/
+import QtQuick
+import QtQuick.Layouts
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.clock as PlasmaClock
+import org.kde.plasma.components as PC3
+import org.kde.plasma.plasma5support as P5Support
+import org.kde.notificationmanager as NotificationManager
+import org.kde.kirigami as Kirigami
+
+PlasmoidItem {
+    id: root
+    readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    readonly property date now: clock.dateTime
+    readonly property string timeText: Qt.formatTime(now, Qt.locale().timeFormat(Locale.ShortFormat))
+
+    PlasmaClock.Clock { id: clock }
+
+    NotificationManager.Settings { id: settings }
+    NotificationManager.Notifications {
+        id: history
+        showExpired: true
+        showDismissed: true
+        showJobs: true
+        sortMode: NotificationManager.Notifications.SortByDate
+        groupMode: NotificationManager.Notifications.GroupDisabled
+        ignoreBlacklistDuringInhibition: true
+        blacklistedDesktopEntries: settings.historyBlacklistedApplications.filter(name => name !== "@other")    // KDE leaves out apps it doesn't know
+        blacklistedNotifyRcNames: settings.historyBlacklistedServices
+        urgencies: NotificationManager.Notifications.CriticalUrgency | NotificationManager.Notifications.NormalUrgency
+    }
+    readonly property int unread: Math.min(99, history.unreadNotificationsCount)
+    onExpandedChanged: open => {
+        if (open) history.collapseAllGroups()
+        else { for (let i = 0; i < history.count; i++) history.setData(history.index(i, 0), true, NotificationManager.Notifications.ReadRole); history.lastRead = new Date() }
+    }
+    P5Support.DataSource { id: shell; engine: "executable"; onNewData: source => disconnectSource(source); function run(cmd) { root.expanded = false; connectSource(cmd) } }
+
+    Plasmoid.icon: "preferences-system-time"
+    toolTipMainText: now.toLocaleDateString(Qt.locale(), Locale.LongFormat)
+    toolTipSubText: unread > 0 ? i18np("%1 new notification", "%1 new notifications", unread) : ""
+    switchWidth: 240; switchHeight: 240
+
+    compactRepresentation: MouseArea {
+        id: compact
+        property bool wasExpanded: false
+        implicitWidth: line.implicitWidth + 18
+        Layout.minimumWidth: root.vertical ? 0 : implicitWidth
+        Layout.maximumWidth: root.vertical ? Infinity : implicitWidth
+        Layout.minimumHeight: root.vertical ? line.implicitHeight + 12 : 0
+        hoverEnabled: true
+        onPressed: wasExpanded = root.expanded
+        onClicked: root.expanded = !wasExpanded
+        Accessible.role: Accessible.Button
+        Accessible.name: root.timeText + ", " + root.toolTipMainText
+        Accessible.description: root.toolTipSubText
+        Accessible.onPressAction: root.expanded = !root.expanded
+        Rectangle {
+            anchors { fill: parent; topMargin: root.vertical ? 0 : 4; bottomMargin: anchors.topMargin; leftMargin: 1; rightMargin: 1 }
+            radius: 8
+            color: Kirigami.Theme.textColor
+            opacity: compact.pressed ? 0.06 : compact.containsMouse ? 0.10 : root.expanded ? 0.08 : 0
+            Behavior on opacity { NumberAnimation { duration: 100 } }
+        }
+        GridLayout {
+            id: line
+            anchors.centerIn: parent
+            flow: root.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+            columnSpacing: 9; rowSpacing: 4
+            Column {
+                spacing: 0
+                Text { anchors.right: root.vertical ? undefined : parent.right; text: root.timeText; color: Kirigami.Theme.textColor; font { family: Kirigami.Theme.defaultFont.family; pixelSize: root.vertical ? 11 : 13; weight: Font.Medium } }
+                Text { anchors.right: root.vertical ? undefined : parent.right; visible: !root.vertical; text: root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat); color: Kirigami.Theme.textColor; opacity: 0.85; font { family: Kirigami.Theme.defaultFont.family; pixelSize: 11 } }
+            }
+            Rectangle {
+                visible: root.unread > 0
+                Layout.alignment: Qt.AlignCenter
+                implicitWidth: Math.max(18, count.implicitWidth + 10); implicitHeight: 18; radius: 9
+                color: Kirigami.Theme.highlightColor
+                Text { id: count; anchors.centerIn: parent; text: root.unread; color: Kirigami.Theme.highlightedTextColor; font { family: Kirigami.Theme.defaultFont.family; pixelSize: 11; weight: Font.DemiBold } }
+            }
+        }
+    }
+
+    fullRepresentation: ColumnLayout {
+        id: panel
+        Layout.minimumWidth: 372; Layout.maximumWidth: 372; Layout.preferredWidth: 372
+        Layout.minimumHeight: implicitHeight; Layout.maximumHeight: implicitHeight; Layout.preferredHeight: implicitHeight
+        spacing: 12
+
+        // ---- notifications
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 10; Layout.rightMargin: 6; Layout.topMargin: 6
+            PC3.Label { text: i18n("Notifications"); font { pixelSize: 15; weight: Font.DemiBold } Layout.fillWidth: true }
+            PC3.ToolButton { visible: history.count > 0; text: i18n("Clear all"); onClicked: history.clear(NotificationManager.Notifications.ClearExpired) }
+            PC3.ToolButton { icon.name: "configure-symbolic"; Accessible.name: i18n("Notification settings"); onClicked: shell.run("systemsettings kcm_notifications") }
+        }
+        PC3.Label {
+            visible: history.count === 0
+            text: i18n("You're all caught up")
+            opacity: 0.6; horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true; Layout.topMargin: 6; Layout.bottomMargin: 10
+        }
+        ListView {
+            id: list
+            visible: history.count > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: 6; Layout.rightMargin: 6
+            Layout.preferredHeight: Math.min(contentHeight, 260)
+            clip: true
+            spacing: 6
+            boundsBehavior: Flickable.StopAtBounds
+            model: root.expanded ? history : null
+            PC3.ScrollBar.vertical: PC3.ScrollBar { policy: list.contentHeight > list.height ? PC3.ScrollBar.AsNeeded : PC3.ScrollBar.AlwaysOff }
+            delegate: Rectangle {
+                id: note
+                required property var model
+                required property int index
+                readonly property bool job: model.type === NotificationManager.Notifications.JobType
+                width: ListView.view.width
+                height: body.implicitHeight + 20
+                radius: 10
+                color: Qt.alpha(Kirigami.Theme.textColor, noteArea.containsMouse ? 0.09 : 0.055)
+                border { width: 1; color: Qt.alpha(Kirigami.Theme.textColor, 0.06) }
+                MouseArea {
+                    id: noteArea
+                    anchors.fill: parent; hoverEnabled: true
+                    onClicked: { if (note.model.hasDefaultAction && !note.model.expired) history.invokeDefaultAction(history.index(note.index, 0)); root.expanded = false }
+                }
+                RowLayout {
+                    id: body
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                    spacing: 10
+                    Kirigami.Icon { roundToIconSize: false; source: note.model.applicationIconName || note.model.iconName || "preferences-desktop-notification-bell"; Layout.preferredWidth: 28; Layout.preferredHeight: 28; Layout.alignment: Qt.AlignTop }
+                    ColumnLayout {
+                        spacing: 1
+                        Layout.fillWidth: true
+                        RowLayout {
+                            PC3.Label { text: note.model.applicationName ?? ""; textFormat: Text.PlainText; font.pixelSize: 11; opacity: 0.65; elide: Text.ElideRight; Layout.fillWidth: true }
+                            PC3.Label { text: { const d = note.model.updated && !isNaN(note.model.updated) ? note.model.updated : note.model.created; return d.toDateString() === root.now.toDateString() ? Qt.formatTime(d, Qt.locale().timeFormat(Locale.ShortFormat)) : d.toLocaleDateString(Qt.locale(), Locale.ShortFormat) } font.pixelSize: 11; opacity: 0.65 }
+                        }
+                        PC3.Label { text: note.model.summary ?? ""; visible: text.length > 0; textFormat: Text.PlainText; font { pixelSize: 13; weight: Font.DemiBold } elide: Text.ElideRight; Layout.fillWidth: true }
+                        PC3.Label { text: note.model.body ?? ""; visible: text.length > 0; textFormat: Text.StyledText; font.pixelSize: 12; opacity: 0.85; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; Layout.fillWidth: true; onLinkActivated: link => Qt.openUrlExternally(link) }
+                        PC3.ProgressBar { visible: note.job && note.model.jobState !== NotificationManager.Notifications.JobStateStopped; from: 0; to: 100; value: note.model.percentage ?? 0; Layout.fillWidth: true; Layout.topMargin: 4 }
+                    }
+                    PC3.ToolButton { visible: note.model.closable; opacity: noteArea.containsMouse || hovered || activeFocus ? 1 : 0; icon.name: "window-close-symbolic"; Accessible.name: i18n("Remove"); onClicked: history.close(history.index(note.index, 0)); Layout.preferredWidth: 26; Layout.preferredHeight: 26; Layout.alignment: Qt.AlignTop }
+                }
+            }
+        }
+        Rectangle { Layout.fillWidth: true; Layout.leftMargin: 10; Layout.rightMargin: 10; implicitHeight: 1; color: Qt.alpha(Kirigami.Theme.textColor, 0.09) }
+        Calendar { today: root.now; open: root.expanded; Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 6 }
+    }
+}
