@@ -143,6 +143,11 @@ kde-spectacle
 kdeconnect
 print-manager
 cups
+# finds the right driver for a printer; without it Settings > Printers shows a warning
+system-config-printer-common
+# spell checking for Text Editor and other apps (Settings > Spell Check adds nothing by itself)
+sonnet6-plugins
+hunspell-en-us
 
 # --- app store
 plasma-discover

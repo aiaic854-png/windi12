@@ -1,0 +1,6 @@
+// Settings > Firewall asks which programs have a rule of their own as soon as the page opens.
+// Reading that list changes nothing, so don't ask for a password. Changing the rules still does.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.kde.ufw.queryapps" && subject.active && subject.local && subject.isInGroup("sudo"))
+        return polkit.Result.YES;
+});
