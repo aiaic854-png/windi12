@@ -1,9 +1,10 @@
 #!/bin/bash
-# --autostart: only the first time a user signs in (always on the USB stick)
+# --autostart: only the first time a user signs in (always on the USB stick, and for people
+# who ticked "Show this window at sign-in")
 live=; grep -qw boot=casper /proc/cmdline && live=--live
-done_file="${XDG_CONFIG_HOME:-$HOME/.config}/windi-welcome-done"
+config="${XDG_CONFIG_HOME:-$HOME/.config}"; done_file="$config/windi-welcome-done"
 if [ "${1:-}" = --autostart ]; then
-  [ -z "$live" ] && [ -e "$done_file" ] && exit 0
+  [ -z "$live" ] && [ -e "$done_file" ] && [ ! -e "$config/windi-welcome-always" ] && exit 0
   mkdir -p "$(dirname "$done_file")"; touch "$done_file"
 fi
 if [ "${1:-}" = --autostart ] && grep -qw windi.check /proc/cmdline; then
