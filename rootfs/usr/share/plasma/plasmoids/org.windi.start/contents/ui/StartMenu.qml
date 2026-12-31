@@ -51,7 +51,7 @@ PlasmaCore.Dialog {
         else
             y = screen.y + free.y + free.height - height - gap
     }
-    onVisibleChanged: if (!visible) closedAt = Date.now()
+    onVisibleChanged: if (!visible) { closedAt = Date.now(); view.forgetEnter() }
     onActiveChanged: if (active && !view.searching) view.focusSearch()   // on a slow PC the focus comes late
     onWidthChanged: if (visible) place()
     onHeightChanged: if (visible) place()
@@ -70,6 +70,7 @@ PlasmaCore.Dialog {
 
         function reset(text) { allApps = false; search.text = text; pinned.positionViewAtBeginning() }
         function focusSearch() { search.forceActiveFocus() }
+        function forgetEnter() { search.waiting = false }     // nothing may open after the menu was closed
         function searchWeb() { Qt.openUrlExternally("https://duckduckgo.com/?q=" + encodeURIComponent(search.text)); win.close() }
         function launch(model, row, action, arg) {
             if (model.trigger(row, action === undefined ? "" : action, arg === undefined ? null : arg)) win.close()
@@ -126,18 +127,20 @@ PlasmaCore.Dialog {
                 // The list keeps showing the results of the previous letters for a moment (up to 250 ms
                 // after the next search has begun). So keep track here: Enter must never open something
                 // that belongs to older text, and must never be forgotten either.
-                property double typedAt: 0
                 property bool started: false        // Plasma searches for the text that is in the box now
                 property bool fresh: false          // ... for so long that the older results are gone
                 property bool finished: false       // ... and has found everything
                 property bool waiting: false        // Enter was pressed before the results were in
+                // How often to look again before Enter searches the web instead. Not a time limit: the first
+                // search loads a lot, and on a slow computer the menu itself stands still for seconds then.
+                property int patience: 0
                 onTextChanged: {
-                    waiting = false; results.currentIndex = 0
+                    waiting = false; patience = 100; results.currentIndex = 0
                     // Without the spaces around it: for "text " after "text" Plasma does not search again,
                     // and from then on it would never tell when a search has finished.
                     const words = text.trim()
                     if (words === runnerModel.query) return
-                    typedAt = Date.now(); started = fresh = finished = false; freshen.stop()
+                    started = fresh = finished = false; freshen.stop()
                     runnerModel.query = words
                 }
                 Connections {
@@ -147,7 +150,7 @@ PlasmaCore.Dialog {
                     function onQueryFinished() { if (search.started) { search.finished = true; if (search.waiting) search.go() } }
                 }
                 Timer { id: freshen; interval: 450; onTriggered: search.fresh = true }
-                Timer { running: search.waiting; interval: 100; repeat: true; onTriggered: search.go() }
+                Timer { running: search.waiting; interval: 100; repeat: true; onTriggered: { search.patience -= 1; search.go() } }
                 Keys.onDownPressed: event => {
                     if (view.searching) results.incrementCurrentIndex()
                     else if (view.allApps) { list.forceActiveFocus(); list.currentIndex = 0 }
@@ -156,9 +159,8 @@ PlasmaCore.Dialog {
                 Keys.onUpPressed: if (view.searching) results.decrementCurrentIndex()
                 function go() {
                     if (!view.searching) { waiting = false; return }
-                    const age = Date.now() - typedAt
                     const chosen = results.count > 0 && (results.currentIndex > 0 || finished || fresh)
-                    waiting = !chosen && !finished && age < 2500
+                    waiting = !chosen && !finished && patience > 0
                     if (chosen) view.launch(results.model, Math.max(0, results.currentIndex))
                     else if (!waiting) view.searchWeb()
                 }
