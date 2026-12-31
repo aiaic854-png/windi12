@@ -134,7 +134,7 @@ Item {
         function onWindowActivated(w) { if (root.mode === "keys" && w !== root.target) root.close(); if (offer.zone >= 0 && w && !root.member(w)) offer.stop() }
         function onCurrentDesktopChanged() { root.close(); offer.stop() }
         function onScreensChanged() { root.close(); offer.stop() }
-        function onWindowRemoved(w) { delete root.earlier[String(w.internalId)]; delete root.own[String(w.internalId)]; if (root.away && w === root.away.window) root.away = null; if (w === root.target) root.close() }
+        function onWindowRemoved(w) { delete root.earlier[String(w.internalId)]; delete root.own[String(w.internalId)]; if (root.away && w === root.away.window) root.away = null; if (w === root.pulling) root.pulling = null; if (w === root.target) root.close() }
     }
     Timer { id: leaving; interval: 260; onTriggered: if (root.mode === "button") root.close() }
 
@@ -147,9 +147,8 @@ Item {
             required property QtObject window
             target: window
             function onInteractiveMoveResizeStarted() { root.grabbed(window) }
-            function onInteractiveMoveResizeStepped() { if (window.resize) root.pull(window, window.frameGeometry) }
             function onInteractiveMoveResizeFinished() { root.released(window) }
-            function onFrameGeometryChanged() { const w = window, id = String(w.internalId); if (!w.tile && w.maximizeMode === 0 && !w.fullScreen && !root.earlier[id]) root.own[id] = { width: w.width, height: w.height } }
+            function onFrameGeometryChanged() { if (window === root.pulling) root.pull(window, window.frameGeometry); const w = window, id = String(w.internalId); if (!w.tile && w.maximizeMode === 0 && !w.fullScreen && !root.earlier[id]) root.own[id] = { width: w.width, height: w.height } }
             function onMaximizedChanged() { if (window === root.target && root.mode === "button") root.close() }
             function onMinimizedChanged() { if (window === root.target) root.close() }
         }
@@ -157,6 +156,7 @@ Item {
     function grabbed(w) {
         offer.stop()
         before = w.frameGeometry
+        settled.stop(); pulling = w.resize && member(w) ? w : null
         if (!w.move) return
         const id = String(w.internalId), old = earlier[id]
         // a snapped window gets its own size back when it is pulled out of its place
@@ -165,7 +165,11 @@ Item {
         if (group) group.members = group.members.filter(m => m.window !== w)
         open("drag", w)
     }
+    // A program draws its new size a moment after the mouse, so the last step comes after the mouse was let go.
+    property var pulling: null
+    Timer { id: settled; interval: 600; onTriggered: root.pulling = null }
     function released(w) {
+        settled.restart()
         const mine = earlier[String(w.internalId)]
         if (mode !== "drag") { if (mine) mine.rect = w.frameGeometry; return }
         if (hot) { settle.at = hot; settle.start() } else close()

@@ -13,17 +13,24 @@ Each version has one goal. Finish it, release it, show it, then start the next.
 - [x] Security updates that install by themselves, and a message when there are others
 - [x] Fewer packages, less firmware and fewer background programs
 
-## 0.3: premium (now)
+## 0.3: premium (done)
 - [x] Own icons, wallpapers, window frames and lock screen
 - [x] Wi-Fi networks, Bluetooth devices and speakers inside Quick Settings
 - [x] Calendar and notifications behind the clock
 - [x] Popular apps with one click in Welcome
 - [x] Only the apps and settings pages people use
 - [x] 0.3.1: every app, settings page and shortcut tested, and what was broken fixed
+
+## 0.4: a place for everything (now)
+- [x] Snap Layouts: `Win+Z`, the Maximize button, or dragging to the top
+- [x] Widgets: weather, photos, notes, this PC
+- [x] Start menu: details next to the results, filters, pins that can be moved
+- [x] Focus time in the clock
+- [x] Office files offer to get LibreOffice
 - [ ] Tested on at least 5 real computers: Wi-Fi, sound, sleep, touchpad, screen brightness
 
-## 0.4: at home everywhere
-- [ ] Translate the Start menu, Quick Settings, Welcome and installer texts (English and Spanish first)
+## 0.5: at home everywhere
+- [ ] Translate the Start menu, Quick Settings, Widgets, Snap Layouts, Welcome and installer texts (English and Spanish first)
 - [ ] "Move from Windows" helper: copy documents, pictures and browser bookmarks from a Windows drive
 - [ ] Windi package archive, so installed computers get Windi updates and not only system updates
 - [ ] A public list of Windows programs that were tried, with results
