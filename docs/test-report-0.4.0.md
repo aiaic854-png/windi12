@@ -36,7 +36,8 @@ Found in the new parts while they were made, and fixed before release: with the 
 | Snap Layouts with `Win+Z`: arrow keys, numbers, `Esc`, a click next to it | Pass |
 | Snap Layouts: mouse on Maximize, and Maximize still works with a click | Pass |
 | Snap Layouts: drag to the top, drop, own size comes back when pulled out | Pass |
-| Snap Layouts: other windows offered, shared border | Pass |
+| Snap Layouts: other windows offered, one after the other in a layout of three; shared border | Pass |
+| Snap Layouts with two screens that stand upright: dragged from one to the other, then `Win+Z` | Pass, with two virtual screens |
 | Start: details, filters, own actions of an app, pin and unpin, drag to another place, letters, menu of recent items | Pass |
 | Start: type and press `Enter` at once, four apps | 4 of 4 right |
 | Widgets: `Win+W`, notes kept, photos, gauges, weather | Pass. The weather ran against a stand-in server with the same answers, because open-meteo.com could not be reached from the test computer |
@@ -54,7 +55,7 @@ Found in the new parts while they were made, and fixed before release: with the 
 - **No real hardware.** Wi-Fi, sound, sleep, touchpad, brightness, battery, Bluetooth and printing depend on the PC. Try the USB stick first.
 - **Not repeated for this version:** installing on a disk, encryption, installing next to Windows, UEFI with Secure Boot, updates, sleep. Their code did not change since 0.3.1, where they were tested.
 - **Weather:** the real service was not reached during the tests. If it doesn't answer, the card says so and tries again.
-- **Snap Layouts with several screens:** not tested.
 - **Sleep** in a virtual machine: see the [report for 0.3.1](test-report-0.3.1.md#known-limits).
+- The weather in the pictures is an example, not a forecast.
 - The text editor keeps its own shade of grey in dark mode.
 - **There is no upgrade from 0.3.1.** Install from the ISO.
