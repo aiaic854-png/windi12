@@ -9,8 +9,9 @@ if [ "${1:-}" = --autostart ]; then
 fi
 if [ "${1:-}" = --autostart ] && grep -qw windi.check /proc/cmdline; then
   # started from "Check this USB stick": tell the result once it is known
-  ( while systemctl is-active -q casper-md5check || [ ! -e /run/casper-md5check.json ]; do
-      systemctl is-failed -q casper-md5check && break; sleep 5
+  # (the service stays "active" after it has finished, so wait for the answer itself)
+  ( until grep -q '"result"' /run/casper-md5check.json 2>/dev/null; do
+      systemctl is-failed -q casper-md5check && break; sleep 3
     done
     if grep -q '"result": *"pass"' /run/casper-md5check.json 2>/dev/null; then
       kdialog --title "USB stick check" --icon dialog-ok --msgbox "No errors found. This stick is safe to install from."
