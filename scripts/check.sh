@@ -49,7 +49,7 @@ for p in squashfs-tools rsync os-prober efibootmgr dosfstools; do grep -qx "$p" 
 # the generated themes must be valid and must not use strokes in stretched frames
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 python3 assets/make-theme.py "$tmp" && python3 assets/make-wallpapers.py "$tmp/w" && python3 assets/make-icons.py "$tmp" >/dev/null && python3 assets/make-avatars.py "$tmp/a" || bad "theme generator"
-if python3 -c "import numpy, PIL" 2>/dev/null; then for n in Silk Ember Lagoon; do python3 assets/make-silk.py $n light 320 "$tmp/s.png" || bad "wallpaper $n"; done; fi
+if python3 -c "import numpy, PIL" 2>/dev/null; then for n in Silk Ember Lagoon Blossom Graphite; do python3 assets/make-silk.py $n light 320 "$tmp/s.png" || bad "wallpaper $n"; done; fi
 # every icon our own programs ask for must exist (in our theme or in Breeze, which we list here)
 for i in $(grep -rhoP '(?<=icon: "|source: "|name: ")(windi|get|preferences|network|audio|battery|media|folder)-[a-z0-9-]+(?=")' rootfs/usr/share | sort -u); do
   ls "$tmp"/icons/Windi/*/"$i.svg" >/dev/null 2>&1 || [ "$i" = windi-logo ] || [ "$i" = windi-taskview ] || bad "no icon called $i"

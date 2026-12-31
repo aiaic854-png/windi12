@@ -25,7 +25,7 @@ picture() {  # picture NAME light|dark: the 4K original as a PNG
   if [ -e "$TMP/${1,,}-$2.svg" ]; then rsvg-convert -w 3840 "$TMP/${1,,}-$2.svg" -o "$TMP/$1-$2.png"
   else python3 "$A/make-silk.py" "$1" "$2" 3840 "$TMP/$1-$2.png"; fi
 }
-for name in Silk Ember Lagoon Aurora; do
+for name in Silk Ember Lagoon Blossom Graphite Aurora; do
   W="$SHARE/wallpapers/Windi$name"; mkdir -p "$W/contents/images" "$W/contents/images_dark"
   printf '{ "KPlugin": { "Authors": [{ "Name": "Windi project" }], "Id": "Windi%s", "License": "CC-BY-SA-4.0", "Name": "%s" } }\n' "$name" "$name" > "$W/metadata.json"
   for mode in light dark; do (
@@ -78,6 +78,10 @@ python3 "$HERE/scripts/friendly-names.py" "$ROOT"
 
 # "Install Windi" (USB stick only) starts the installer, so hide its own entry
 printf '[Desktop Entry]\nType=Application\nName=Calamares\nExec=calamares\nIcon=windi-logo\nNoDisplay=true\n' > "$ROOT/usr/local/share/applications/calamares.desktop"
+
+c /usr/lib/windi/task-names
+grep -q 'Windi.plain' "$ROOT/usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/private/effects/WindowHeapDelegate.qml" || { echo "error: Task View has changed, see /usr/lib/windi/task-names" >&2; exit 1; }
+python3 "$HERE/scripts/overview-page.py" "$SHARE/plasma-systemmonitor/overview.page" "$SHARE/windi/overview-without-gpu.page"
 
 step "name and version"
 c dpkg-divert --list /usr/lib/os-release | grep -q . || c dpkg-divert --local --no-rename --divert /usr/lib/os-release.base --add /usr/lib/os-release >/dev/null
@@ -146,6 +150,11 @@ browser=org.kde.falkon.desktop; [ -e "$SHARE/applications/firefox.desktop" ] && 
   for t in video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo; do echo "$t=org.kde.haruna.desktop"; done
   for t in audio/mpeg audio/flac audio/ogg audio/x-wav audio/mp4 audio/x-opus+ogg audio/aac; do echo "$t=org.kde.haruna.desktop"; done
   for t in application/x-ms-dos-executable application/x-msdos-program application/x-msdownload application/vnd.microsoft.portable-executable application/x-msi application/x-ms-installer; do echo "$t=windi-run-exe.desktop"; done
+  # LibreOffice once it is there, and until then the helper that gets it
+  l=org.libreoffice.LibreOffice
+  for t in application/msword application/vnd.openxmlformats-officedocument.wordprocessingml.document application/vnd.oasis.opendocument.text application/rtf; do echo "$t=$l.writer.desktop;windi-office.desktop;"; done
+  for t in application/vnd.ms-excel application/vnd.openxmlformats-officedocument.spreadsheetml.sheet application/vnd.oasis.opendocument.spreadsheet; do echo "$t=$l.calc.desktop;windi-office.desktop;"; done
+  for t in application/vnd.ms-powerpoint application/vnd.openxmlformats-officedocument.presentationml.presentation application/vnd.oasis.opendocument.presentation; do echo "$t=$l.impress.desktop;windi-office.desktop;"; done
   echo "application/pdf=$browser"
   echo 'text/plain=org.kde.kwrite.desktop'
   echo 'inode/directory=org.kde.dolphin.desktop'

@@ -9,4 +9,13 @@ if qdbus6 org.kde.KWin /KWin org.kde.KWin.supportInformation 2>/dev/null | grep 
 elif [ -e "$file" ] && [ "$(head -n 1 "$file")" = "$mark" ]; then
   rm -f "$file"
 fi
+
+# The Overview of Task Manager has a gauge for the graphics chip. Where there is none to measure, it
+# shows a red error instead, so use the same page without that gauge.
+page="${XDG_DATA_HOME:-$HOME/.local/share}/plasma-systemmonitor/overview.page"
+if [ -e "$file" ] && [ "$(head -n 1 "$file")" = "$mark" ]; then
+  [ -e "$page" ] || { mkdir -p "${page%/*}" && cp /usr/share/windi/overview-without-gpu.page "$page"; }
+elif cmp -s "$page" /usr/share/windi/overview-without-gpu.page; then
+  rm -f "$page"
+fi
 exit 0

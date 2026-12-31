@@ -1,5 +1,6 @@
 #!/bin/bash
 # taskbar get | center | left: where the Start button and app icons sit
+# taskbar widgets: opens the widgets, like Win+W
 #
 # In the middle:  widgets, space, Start, apps, space, tray ...
 # On the left:    Start, apps, space, widgets, tray ...
@@ -27,5 +28,8 @@ case "${1:-}" in
             var space = bar.addWidget(gap); space.index = 0;
             if (board) board.index = 0;
           }"; settle ;;
-  *) echo "usage: taskbar get|center|left" >&2; exit 2 ;;
+  widgets)
+    id="$(script "$find print(board ? board.id : '');" | tr -dc 0-9)"
+    [ -z "$id" ] || dbus-send --session --type=method_call --dest=org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component.invokeShortcut "string:activate widget $id" ;;
+  *) echo "usage: taskbar get|center|left|widgets" >&2; exit 2 ;;
 esac

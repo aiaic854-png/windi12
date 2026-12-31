@@ -4,7 +4,7 @@
 Every ribbon is a height map (soft folds) that gets lit from the upper left, so the
 folds have a bright side, a dark side and a highlight. No photos, no 3D program.
 
-usage: make-silk.py NAME light|dark WIDTH FILE.png      (NAME is Silk, Ember or Lagoon)
+usage: make-silk.py NAME light|dark WIDTH FILE.png      (NAME is one of LOOKS)
 """
 import sys
 import numpy as np
@@ -19,7 +19,11 @@ LOOKS = {
     "Ember": dict(cloth=[("#ffb03a", "#ff6a3d", "#e8306a"), ("#ff8a3d", "#f7406a", "#b02ce0"), ("#ff5f6d", "#d93a9a", "#7a35e8"), ("#ffa24a", "#ff5a7a", "#c93cf0")],
                   dark=("#12060f", "#220a22", "#2a0a1c", "#8a2350", "#c0482a"), light=("#fff1dc", "#ffe9e6", "#f4e4ff"), move=(.9, .7)),
     "Lagoon": dict(cloth=[("#b6f06a", "#2fd08a", "#0f9aa8"), ("#5ff0c0", "#18b8b0", "#1a78d8"), ("#3fe0d0", "#1a9ad8", "#3a5cf0"), ("#8af0a0", "#20c8a8", "#2a86e8")],
-                   dark=("#03110f", "#06201f", "#071a2c", "#0c6a66", "#1a4fa0"), light=("#e6fbe9", "#e0f7f4", "#e2efff"), move=(1.9, .35))}
+                   dark=("#03110f", "#06201f", "#071a2c", "#0c6a66", "#1a4fa0"), light=("#e6fbe9", "#e0f7f4", "#e2efff"), move=(1.9, .35)),
+    "Blossom": dict(cloth=[("#ffd1dc", "#ff8fb4", "#e0529a"), ("#ffb8a8", "#ff7f9f", "#c94fc0"), ("#ff9ec4", "#c86ae0", "#7a5cf0"), ("#ffd9b0", "#ff9aa8", "#e060b8")],
+                    dark=("#130812", "#1f0c22", "#160a2a", "#7a1f5a", "#4a2a9a"), light=("#fff3ee", "#ffeaf2", "#f3ecff"), move=(2.7, .52)),
+    "Graphite": dict(cloth=[("#8fa3bd", "#5b6d8a", "#36435c"), ("#a9b7cb", "#6c7d99", "#3d4a66"), ("#7fb3c8", "#4d7f9c", "#2c4a68"), ("#b7bfcd", "#7d879c", "#474f66")],
+                     dark=("#07090d", "#0c1017", "#0a0d14", "#22304a", "#1b3a4a"), light=("#f4f6f9", "#eaeef4", "#e6ebf3"), move=(4.1, .18))}
 F = np.float32
 
 def smooth(a, b, x):
