@@ -34,6 +34,7 @@ QQC2.ApplicationWindow {
             else if (source.startsWith("/usr/lib/windi/wallpaper get")) win.wallpaper = data.stdout.trim()
             else if (source.startsWith("/usr/lib/windi/nvidia check")) win.nvidia = data.stdout.trim() === "yes"
             else if (source.startsWith("/usr/lib/windi/accent get")) win.accent = data.stdout.trim()
+            else if (source === "/usr/lib/windi/stick-check") win.stick = data["exit code"] === 0 ? "good" : "bad"
             else if (source.startsWith("test -e")) win.everyTime = data["exit code"] === 0
             else if (source.startsWith("kreadconfig6")) win.auto = data.stdout.trim() === "true"
             else if (source.startsWith("/usr/lib/windi/get-app list")) for (const line of data.stdout.split("\n")) { const w = line.split(" "); if (w[0] === "done") win.setApp(w[1], "done"); else if (w[0] === "busy") win.start(w[1]) }
@@ -54,10 +55,13 @@ QQC2.ApplicationWindow {
     property string trouble: ""
     property bool nvidia: false
     property bool everyTime: false         // show this window at every sign-in
+    // "Check this USB stick" in the boot menu: "busy", "good" or "bad"
+    property string stick: Qt.application.arguments.indexOf("--check") >= 0 ? "busy" : ""
     Component.onCompleted: {
         shell.run("/usr/lib/windi/taskbar get"); shell.run("/usr/lib/windi/wallpaper get"); shell.run("/usr/lib/windi/get-app list")
         shell.run("kreadconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel"); shell.run("/usr/lib/windi/nvidia check")
         shell.run("/usr/lib/windi/accent get"); shell.run("test -e ~/.config/windi-welcome-always")
+        if (stick) shell.run("/usr/lib/windi/stick-check")
     }
     function look(kind) {
         auto = kind === "auto"
@@ -200,6 +204,14 @@ QQC2.ApplicationWindow {
         // 1: hello
         ColumnLayout {
             spacing: 14
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: win.stick !== ""
+                type: win.stick === "good" ? Kirigami.MessageType.Positive : win.stick === "bad" ? Kirigami.MessageType.Error : Kirigami.MessageType.Information
+                text: win.stick === "good" ? qsTr("No errors found. This USB stick is safe to install from.")
+                    : win.stick === "bad" ? qsTr("This USB stick has errors. Write it again, or use another one, before you install.")
+                    : qsTr("Checking this USB stick for errors. The result will show here.")
+            }
             Card {
                 visible: win.live
                 icon: "windi-install"; heading: qsTr("Install Windi")

@@ -7,17 +7,7 @@ if [ "${1:-}" = --autostart ]; then
   [ -z "$live" ] && [ -e "$done_file" ] && [ ! -e "$config/windi-welcome-always" ] && exit 0
   mkdir -p "$(dirname "$done_file")"; touch "$done_file"
 fi
-if [ "${1:-}" = --autostart ] && grep -qw windi.check /proc/cmdline; then
-  # started from "Check this USB stick": tell the result once it is known
-  # (the service stays "active" after it has finished, so wait for the answer itself)
-  ( until grep -q '"result"' /run/casper-md5check.json 2>/dev/null; do
-      systemctl is-failed -q casper-md5check && break; sleep 3
-    done
-    if grep -q '"result": *"pass"' /run/casper-md5check.json 2>/dev/null; then
-      kdialog --title "USB stick check" --icon dialog-ok --msgbox "No errors found. This stick is safe to install from."
-    else
-      kdialog --title "USB stick check" --error "This stick has errors. Write it again, or use another one, before you install."
-    fi ) &
-fi
+# started from "Check this USB stick" in the boot menu: this window shows the result
+check=; [ -n "$live" ] && grep -qw windi.check /proc/cmdline && check=--check
 export QT_QUICK_CONTROLS_STYLE=org.kde.desktop
-exec /usr/lib/qt6/bin/qml -a widget -qwindowicon windi-logo /usr/share/windi/welcome/main.qml -- $live
+exec /usr/lib/qt6/bin/qml -a widget -qwindowicon windi-logo /usr/share/windi/welcome/main.qml -- $live $check
