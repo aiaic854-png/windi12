@@ -61,7 +61,7 @@ PlasmaCore.Dialog {
         readonly property int menuWidth: 640
         readonly property int menuHeight: Math.min(720, win.applet ? win.applet.availableScreenRect.height - 40 : 720)
         property bool allApps: false
-        readonly property bool searching: search.text.length > 0
+        readonly property bool searching: search.text.trim().length > 0
 
         Layout.minimumWidth: menuWidth;  Layout.maximumWidth: menuWidth
         Layout.minimumHeight: menuHeight; Layout.maximumHeight: menuHeight
@@ -123,14 +123,30 @@ PlasmaCore.Dialog {
                 focus: true
                 Accessible.role: Accessible.EditableText
                 Accessible.name: hint.text
-                // The list keeps showing the results of the previous letters for a moment, and Plasma's
-                // own "still searching" flag never goes back to false. So keep track here: Enter must
-                // never open something that belongs to older text, and must never be forgotten either.
+                // The list keeps showing the results of the previous letters for a moment (up to 250 ms
+                // after the next search has begun). So keep track here: Enter must never open something
+                // that belongs to older text, and must never be forgotten either.
                 property double typedAt: 0
-                property bool finished: false
+                property bool started: false        // Plasma searches for the text that is in the box now
+                property bool fresh: false          // ... for so long that the older results are gone
+                property bool finished: false       // ... and has found everything
                 property bool waiting: false        // Enter was pressed before the results were in
-                onTextChanged: { typedAt = Date.now(); finished = false; waiting = false; runnerModel.query = text; results.currentIndex = 0 }
-                Connections { target: runnerModel; function onQueryFinished() { search.finished = true; if (search.waiting) search.go() } }
+                onTextChanged: {
+                    waiting = false; results.currentIndex = 0
+                    // Without the spaces around it: for "text " after "text" Plasma does not search again,
+                    // and from then on it would never tell when a search has finished.
+                    const words = text.trim()
+                    if (words === runnerModel.query) return
+                    typedAt = Date.now(); started = fresh = finished = false; freshen.stop()
+                    runnerModel.query = words
+                }
+                Connections {
+                    target: runnerModel
+                    function onQueryingChanged() { if (runnerModel.querying && !search.started) { search.started = true; freshen.restart() } }
+                    // the older search can still end between the last letter and the start of the next search
+                    function onQueryFinished() { if (search.started) { search.finished = true; if (search.waiting) search.go() } }
+                }
+                Timer { id: freshen; interval: 450; onTriggered: search.fresh = true }
                 Timer { running: search.waiting; interval: 100; repeat: true; onTriggered: search.go() }
                 Keys.onDownPressed: event => {
                     if (view.searching) results.incrementCurrentIndex()
@@ -141,7 +157,7 @@ PlasmaCore.Dialog {
                 function go() {
                     if (!view.searching) { waiting = false; return }
                     const age = Date.now() - typedAt
-                    const chosen = results.count > 0 && (results.currentIndex > 0 || finished || age > 450)
+                    const chosen = results.count > 0 && (results.currentIndex > 0 || finished || fresh)
                     waiting = !chosen && !finished && age < 2500
                     if (chosen) view.launch(results.model, Math.max(0, results.currentIndex))
                     else if (!waiting) view.searchWeb()

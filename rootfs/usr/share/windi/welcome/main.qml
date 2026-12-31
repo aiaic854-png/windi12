@@ -55,12 +55,13 @@ QQC2.ApplicationWindow {
     property string trouble: ""
     property bool nvidia: false
     property bool everyTime: false         // show this window at every sign-in
+    readonly property string everyTimeFile: '"${XDG_CONFIG_HOME:-$HOME/.config}/windi-welcome-always"'   // the same place as in /usr/bin/windi-welcome
     // "Check this USB stick" in the boot menu: "busy", "good" or "bad"
     property string stick: Qt.application.arguments.indexOf("--check") >= 0 ? "busy" : ""
     Component.onCompleted: {
         shell.run("/usr/lib/windi/taskbar get"); shell.run("/usr/lib/windi/wallpaper get"); shell.run("/usr/lib/windi/get-app list")
         shell.run("kreadconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel"); shell.run("/usr/lib/windi/nvidia check")
-        shell.run("/usr/lib/windi/accent get"); shell.run("test -e ~/.config/windi-welcome-always")
+        shell.run("/usr/lib/windi/accent get"); shell.run("test -e " + everyTimeFile)
         if (stick) shell.run("/usr/lib/windi/stick-check")
     }
     function look(kind) {
@@ -396,7 +397,7 @@ QQC2.ApplicationWindow {
             visible: !win.live && win.page === win.pages.length - 1
             text: qsTr("Show this window at sign-in")
             checked: win.everyTime
-            onToggled: { win.everyTime = checked; shell.run((checked ? "touch" : "rm -f") + " ~/.config/windi-welcome-always") }
+            onToggled: { win.everyTime = checked; shell.run((checked ? "touch " : "rm -f ") + win.everyTimeFile) }
         }
         Repeater {
             model: win.pages.length
