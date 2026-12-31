@@ -23,6 +23,7 @@ APPS = {  # file: (English, Spanish, icon or None)
     "org.kde.ark": ("Zip Files", "Archivos comprimidos", "windi-zip"),
     "org.kde.plasma.emojier": ("Emoji", "Emojis", "windi-emoji"),
     "org.kde.falkon": ("Web Browser", "Navegador web", None),
+    "org.kde.kdialog": ("Windi", "Windi", "windi-logo"),          # questions asked by Windi's own helpers
 }
 # still there for the programs that open them, but not in the Start menu
 HIDDEN = ["org.kde.kinfocenter", "org.kde.kdeconnect.sms", "org.kde.kdeconnect.nonplasma", "org.kde.bluedevilwizard", "org.kde.bluedevilsendfile", "kdesystemsettings", "org.kde.kate"]

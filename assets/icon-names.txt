@@ -32,8 +32,7 @@ paper-plane-tilt          document-send mail-send mail-sent
 export                    document-export
 download-simple           download document-import install
 upload-simple             upload-media
-x                         window-close dialog-close tab-close document-close dialog-cancel
-stop-circle               process-stop
+x                         window-close dialog-close tab-close document-close dialog-cancel process-stop
 circle-notch              process-working
 sign-out                  application-exit gtk-quit system-log-out
 # --- go

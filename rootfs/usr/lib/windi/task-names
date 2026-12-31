@@ -12,4 +12,7 @@ patch() {   # patch FILE OLD NEW
 [ -e /usr/share/windi/names.js ] || exit 0
 patch /usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/private/effects/WindowHeapDelegate.qml "text: thumb.window.caption" "text: Windi.plain(thumb.window.caption)"
 patch /usr/share/kwin-wayland/tabbox/thumbnail_grid/contents/ui/main.qml "text: model.caption" "text: Windi.plain(model.caption)"
+# and the picture an app has in the Start menu
+view=/usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/private/effects/WindowHeapDelegate.qml
+if grep -qsF "$names" "$view"; then sed -i 's/source: thumb.window.icon$/source: Windi.icon(thumb.window.desktopFileName) || thumb.window.icon/' "$view"; fi
 exit 0
