@@ -19,18 +19,14 @@ FocusScope {
     property bool awake: false             // true while the password box is on screen
     property bool noPassword: false        // the account has none: a button is enough
     property string message: ""
-    // after a wrong password the system takes a moment before it listens again. Typing goes on
-    // meanwhile, and Enter is kept until then.
-    property bool early: false
-    readonly property bool busy: early || (authenticator.busy ?? false)
+    readonly property bool busy: authenticator.busy ?? false
 
-    function wake() { if (!awake) { awake = true; authenticator.startAuthenticating(); listening.restart() } idle.restart() }
-    function rest() { awake = false; early = false; message = ""; root.clearPassword() }
-    function unlock() { if (noPassword) Qt.quit(); else if (again.running || listening.running) { early = true; idle.restart() } else { early = false; idle.restart(); authenticator.respond(password.text) } }
+    function wake() { if (!awake) { awake = true; authenticator.startAuthenticating() } idle.restart() }
+    function rest() { awake = false; message = ""; root.clearPassword() }
+    function unlock() { if (noPassword) Qt.quit(); else { idle.restart(); authenticator.respond(password.text) } }
 
     Timer { id: idle; interval: 20000; running: ui.awake; onTriggered: if (password.text.length === 0) ui.rest(); else restart() }
-    Timer { id: again; interval: 2500; onTriggered: { authenticator.startAuthenticating(); listening.restart() } }
-    Timer { id: listening; interval: 400; onTriggered: if (ui.early) ui.unlock() }
+    Timer { id: again; interval: 2500; onTriggered: { root.clearPassword(); authenticator.startAuthenticating() } }
     Timer { id: forget; interval: 6000; onTriggered: ui.message = "" }
 
     Connections {
@@ -38,7 +34,6 @@ FocusScope {
         function onFailed(kind) {
             if (kind !== 0) return         // a fingerprint or card that didn't match
             ui.message = qsTr("The password is incorrect. Try again.")
-            ui.early = false; root.clearPassword()
             again.restart(); forget.restart(); shake.start()
         }
         function onSucceeded() { if (authenticator.hadPrompt) Qt.quit(); else { ui.noPassword = true; ui.awake = true } }
@@ -83,15 +78,7 @@ FocusScope {
     }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) { ui.rest(); event.accepted = true }
-        else {
-            const asleep = !ui.awake
-            ui.wake(); event.accepted = false
-            // people type their password at the sleeping screen: keep the first letter as well
-            if (asleep && !ui.noPassword) {
-                password.forceActiveFocus()
-                if (event.text.length === 1 && event.text > " " && event.text !== "\x7f") { password.insert(password.length, event.text); event.accepted = true }
-            }
-        }
+        else { ui.wake(); event.accepted = false }
     }
 
     // ---- clock
@@ -159,6 +146,7 @@ FocusScope {
                 placeholderText: qsTr("Password"); placeholderTextColor: "#b3ffffff"
                 font { family: "Inter"; pixelSize: 15 }
                 text: PasswordSync.password
+                enabled: !authenticator.graceLocked
                 focus: true
                 cursorVisible: ui.awake && activeFocus
                 onAccepted: if (ui.awake) ui.unlock()

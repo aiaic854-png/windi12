@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Video settings
-Comment=Picks video settings that suit the graphics of this PC
-Exec=/usr/lib/windi/video-autostart
-Icon=windi-player
-NoDisplay=true
-OnlyShowIn=KDE;
-X-KDE-autostart-phase=2

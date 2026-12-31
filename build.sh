@@ -82,8 +82,7 @@ Suites: mozilla
 Components: main
 Signed-By: /etc/apt/keyrings/packages.mozilla.org.asc
 X
-  # never Ubuntu's own "firefox": that one is empty and only installs the snap
-  printf 'Package: firefox*\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n\nPackage: firefox*\nPin: release o=Ubuntu\nPin-Priority: -10\n' > "$ROOT/etc/apt/preferences.d/windi-firefox"
+  printf 'Package: firefox*\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' > "$ROOT/etc/apt/preferences.d/windi-firefox"
 }
 
 add_browser() {

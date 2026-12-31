@@ -42,8 +42,6 @@ systemd-resolved
 systemd-timesyncd
 systemd-zram-generator
 network-manager
-# gives addresses to the phones and PCs that join the hotspot; without it the hotspot fails
-dnsmasq-base
 wpasupplicant
 wireless-regdb
 ca-certificates
@@ -145,11 +143,6 @@ kde-spectacle
 kdeconnect
 print-manager
 cups
-# finds the right driver for a printer; without it Settings > Printers shows a warning
-system-config-printer-common
-# spell checking for Text Editor and other apps (Settings > Spell Check adds nothing by itself)
-sonnet6-plugins
-hunspell-en-us
 
 # --- app store
 plasma-discover

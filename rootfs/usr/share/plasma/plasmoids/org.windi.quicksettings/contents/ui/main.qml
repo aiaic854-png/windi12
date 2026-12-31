@@ -17,7 +17,6 @@ import org.kde.plasma.private.brightnesscontrolplugin
 import org.kde.plasma.private.mpris as Mpris
 import org.kde.notificationmanager as NotificationManager
 import org.kde.kirigami as Kirigami
-import org.kde.kcmutils as KCMUtils
 
 PlasmoidItem {
     id: root
@@ -142,7 +141,6 @@ PlasmoidItem {
         function run(cmd) { connectSource(cmd) }
     }
     function open(cmd) { root.expanded = false; shell.run(cmd) }
-    function settings(page) { root.expanded = false; KCMUtils.KCMLauncher.openSystemSettings(page) }
     function readNightLight() { shell.run("kreadconfig6 --file kwinrc --group NightColor --key Active") }
     onExpandedChanged: open => { if (open) { readNightLight(); if (wifiOn) nmHandler.requestScan() } else page = "" }
     Component.onCompleted: readNightLight()
@@ -213,10 +211,10 @@ PlasmoidItem {
             transform: Translate { x: sub.active ? 0 : 40; Behavior on x { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } } }
             Behavior on opacity { NumberAnimation { duration: 130 } }
         }
-        Component { id: wifiPage; WifiPage { nm: nmHandler; wifiOn: root.wifiOn; onBack: if (share) share = null; else root.page = ""; onOpenSettings: p => root.settings(p) } }
-        Component { id: bluetoothPage; BluetoothPage { links: pairing; onToggled: root.toggleBluetooth(); onBack: root.page = ""; onOpenSettings: p => root.settings(p) } }
-        Component { id: hotspotPage; HotspotPage { nm: nmHandler; onBack: root.page = ""; onOpenSettings: p => root.settings(p) } }
-        Component { id: soundPage; SoundPage { onBack: root.page = ""; onOpenSettings: p => root.settings(p) } }
+        Component { id: wifiPage; WifiPage { nm: nmHandler; wifiOn: root.wifiOn; onBack: if (share) share = null; else root.page = ""; onOpenSettings: p => root.open("systemsettings " + p) } }
+        Component { id: bluetoothPage; BluetoothPage { links: pairing; onToggled: root.toggleBluetooth(); onBack: root.page = ""; onOpenSettings: p => root.open("systemsettings " + p) } }
+        Component { id: hotspotPage; HotspotPage { nm: nmHandler; onBack: root.page = ""; onOpenSettings: p => root.open("systemsettings " + p) } }
+        Component { id: soundPage; SoundPage { onBack: root.page = ""; onOpenSettings: p => root.open("systemsettings " + p) } }
 
         ColumnLayout {
             id: content
@@ -249,8 +247,8 @@ PlasmoidItem {
                     available: !nmDevices.wirelessDeviceAvailable
                     on: nmStatus.activeConnections.length > 0; more: true
                     status: on ? i18n("Connected") : i18n("Cable not connected")
-                    onToggled: root.settings("kcm_networkmanagement")
-                    onMoreClicked: root.settings("kcm_networkmanagement")
+                    onToggled: root.open("systemsettings kcm_networkmanagement")
+                    onMoreClicked: root.open("systemsettings kcm_networkmanagement")
                 }
                 Tile {
                     icon: "network-bluetooth-symbolic"; title: i18n("Bluetooth")
@@ -274,7 +272,7 @@ PlasmoidItem {
                         root.nightLight = !root.nightLight
                         shell.run("sh -c 'kwriteconfig6 --notify --file kwinrc --group NightColor --key Mode Constant; kwriteconfig6 --notify --file kwinrc --group NightColor --key Active --type bool " + root.nightLight + "'")
                     }
-                    onMoreClicked: root.settings("kcm_nightlight")
+                    onMoreClicked: root.open("systemsettings kcm_nightlight")
                 }
                 Tile {
                     icon: on ? "notifications-disabled-symbolic" : "notifications-symbolic"; title: i18n("Do not disturb")
@@ -289,7 +287,7 @@ PlasmoidItem {
                     on: saver; more: true
                     status: on ? i18n("On") : i18n("Off")
                     onToggled: profiles.setProfile(saver ? "balanced" : "power-saver")
-                    onMoreClicked: root.settings("kcm_powerdevilprofilesconfig")
+                    onMoreClicked: root.open("systemsettings kcm_powerdevilprofilesconfig")
                 }
                 Tile {
                     icon: "network-wireless-hotspot-symbolic"; title: i18n("Hotspot")
@@ -338,9 +336,9 @@ PlasmoidItem {
                     text: tip
                     PC3.ToolTip { text: parent.tip }
                 }
-                Tool { icon.name: "camera-photo-symbolic"; tip: i18n("Take a screenshot"); onClicked: root.open("systemd-run --user --quiet --collect --slice=app.slice sh -c 'sleep 0.4; exec spectacle --region'") }
+                Tool { icon.name: "camera-photo-symbolic"; tip: i18n("Take a screenshot"); onClicked: root.open("sh -c 'sleep 0.4; spectacle --region'") }
                 Tool { icon.name: "system-lock-screen-symbolic"; tip: i18n("Lock"); onClicked: root.open("loginctl lock-session") }
-                Tool { icon.name: "configure-symbolic"; tip: i18n("All settings"); onClicked: root.settings("kcm_landingpage") }
+                Tool { icon.name: "configure-symbolic"; tip: i18n("All settings"); onClicked: root.open("systemsettings") }
             }
         }
     }

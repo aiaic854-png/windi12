@@ -10,10 +10,7 @@
 #include <KDecoration3/DecorationSettings>
 #include <KDecoration3/DecorationShadow>
 #include <KPluginFactory>
-#include <QFile>
-#include <QHash>
 #include <QIcon>
-#include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
@@ -38,35 +35,6 @@ qreal distance(qreal x, qreal y, qreal half, qreal r)
 {
     const qreal dx = std::abs(x) - (half - r), dy = std::abs(y) - (half - r);
     return std::hypot(std::max(dx, 0.0), std::max(dy, 0.0)) + std::min(std::max(dx, dy), 0.0) - r;
-}
-
-// KDE's apps go by plain names in Windi: "Files" instead of "Dolphin". Those names live in
-// /usr/local/share/applications (made by scripts/friendly-names.py). The title bar uses them as
-// well, so an app is called the same everywhere and shows the picture it has in the Start menu.
-struct App {
-    QString real, plain;
-    QIcon icon;
-};
-const App &app(const QString &id)
-{
-    static QHash<QString, App> known;
-    if (const auto it = known.constFind(id); it != known.constEnd()) return *it;
-    App a;
-    QFile file(QStringLiteral("/usr/local/share/applications/") + id + QStringLiteral(".desktop"));
-    if (!id.isEmpty() && !id.contains(QLatin1Char('/')) && file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        const QString here = QStringLiteral("Name[") + QLocale().name().section(QLatin1Char('_'), 0, 0) + QStringLiteral("]=");
-        bool local = false;
-        for (int groups = 0; !file.atEnd();) {
-            const QString line = QString::fromUtf8(file.readLine()).trimmed();
-            const auto value = [&line] { return line.section(QLatin1Char('='), 1); };
-            if (line.startsWith(QLatin1Char('[')) && ++groups > 1) break;
-            if (line.startsWith(here)) a.plain = value(), local = true;
-            else if (line.startsWith(QLatin1String("Name=")) && !local) a.plain = value();
-            else if (line.startsWith(QLatin1String("Icon="))) a.icon = QIcon::fromTheme(value());
-            else if (line.startsWith(QLatin1String("Keywords="))) a.real = value().section(QLatin1Char(';'), 0, 0);
-        }
-    }
-    return *known.insert(id, a);
 }
 
 std::shared_ptr<DecorationShadow> makeShadow(qreal strength)
@@ -106,18 +74,6 @@ public:
     void paint(QPainter *painter, const QRectF &area) override;
 
     bool full() const { return window()->isMaximized(); }
-    const App &owner() const { return app(window()->windowClass().section(QLatin1Char(' '), -1)); }
-    QString title() const
-    {
-        QString text = window()->caption();
-        const App &a = owner();
-        if (a.real.isEmpty() || a.plain.isEmpty()) return text;
-        if (text == a.real) return a.plain;
-        const QString tail = QStringLiteral(" \u2014 ") + a.real;            // "Documents — Dolphin"
-        const qsizetype at = text.lastIndexOf(tail), end = at + tail.size();
-        if (at >= 0 && (end == text.size() || text.at(end) == QLatin1Char(' '))) text.replace(at + 3, a.real.size(), a.plain);
-        return text;
-    }
     QColor paper() const
     {
         return window()->color(window()->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::TitleBar);
@@ -200,8 +156,7 @@ public:
         painter->setRenderHint(QPainter::Antialiasing);
         if (type() == DecorationButtonType::Menu) {
             const QRectF spot(box.left() + 11, box.center().y() - 8, 16, 16);
-            const QIcon &own = frame->owner().icon;
-            (own.isNull() ? frame->window()->icon() : own).paint(painter, spot.toRect());
+            frame->window()->icon().paint(painter, spot.toRect());
             painter->restore();
             return;
         }
@@ -342,7 +297,7 @@ void Frame::paint(QPainter *painter, const QRectF &)
         painter->setFont(settings()->font());
         painter->setPen(ink());
         const QRectF room(from, 0, to - from, Height);
-        const QString text = painter->fontMetrics().elidedText(title(), Qt::ElideMiddle, int(room.width()));
+        const QString text = painter->fontMetrics().elidedText(window()->caption(), Qt::ElideMiddle, int(room.width()));
         painter->drawText(room, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, text);
     }
     m_left->paint(painter, rect());

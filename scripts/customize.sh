@@ -113,8 +113,6 @@ GRUB_TIMEOUT_STYLE=hidden
 GRUB_TIMEOUT=0
 GRUB_DISABLE_OS_PROBER=false
 GRUB_THEME=/boot/grub/themes/windi/theme.txt
-# without UEFI, "auto" often means 640x480, and "safe graphics" keeps that size for the desktop
-[ -d /sys/firmware/efi ] || GRUB_GFXMODE=1024x768,800x600,auto
 X
 bash "$HERE/scripts/make-grub-theme.sh" "$ROOT/boot/grub/themes/windi" "$ROOT"
 # no adverts in the terminal or the updater

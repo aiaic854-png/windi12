@@ -6,7 +6,7 @@
 
 | Version | For whom | Download |
 |---|---|---|
-| **Windi 12 v0.3.1** | Everybody: the complete desktop | **[Download](https://github.com/aiaic854-png/windi12/releases/latest)** (1.31 GB) |
+| **Windi 12 v0.3.0** | Everybody: the complete desktop | **[Download](https://github.com/aiaic854-png/windi12/releases/latest)** (1.31 GB) |
 | **Windi kernel 0.1** (new, experimental) | Developers and the curious: Windi's own kernel and boot loader, text only | **[Download](https://github.com/aiaic854-png/windi12/raw/kernel-download/windi-kernel-0.1.iso)** (20 MB) |
 
 > **Early version (0.3).** It has been installed and tested in virtual machines, not yet on a real computer. Try it from a USB stick first, and back up your files before you install.
@@ -14,17 +14,6 @@
 | Dark mode and Quick Settings | Start menu | Lock screen |
 |---|---|---|
 | ![Dark mode with Quick Settings open](docs/images/dark.png) | ![Start menu](docs/images/start.png) | ![Lock screen](docs/images/lock.png) |
-
-## All versions
-
-Every version can still be downloaded. For normal use, take the newest.
-
-| Version | Released | What it brought | ISO size |
-|---|---|---|---|
-| 4: **[v0.3.1](https://github.com/aiaic854-png/windi12/releases/tag/v0.3.1)** | newest | Reliability: tested app by app, with 19 bugs fixed | 1.31 GB |
-| 3: [v0.3.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.3.0) | 29 December 2026 | Own icons, silk wallpapers, round windows, new lock screen, Wi-Fi in two clicks | 1.31 GB |
-| 2: [v0.2.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.2.0) | 29 December 2026 | Quick Settings, floating taskbar, the Welcome app, new sign-in screen | 1.47 GB |
-| 1: [v0.1.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.1.0) | 27 December 2026 | The first test version | 1.75 GB |
 
 ## What you get
 
@@ -76,8 +65,6 @@ The ISO appears in `out/`. On another system, let GitHub build it: when a new `O
 
 ## How it is made
 
-Windi was made with **Claude**, the AI from Anthropic, on top of Ubuntu and KDE Plasma.
-
 | Part | What it is |
 |---|---|
 | Base | Ubuntu 26.04 LTS packages, without snap |
@@ -96,4 +83,4 @@ Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md). What comes next is in [do
 
 Code: [GPL-3.0-or-later](LICENSE). Logo and wallpapers: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The programs on the ISO keep their own licences.
 
-Windi is an independent project. It is not approved or supported by Microsoft, Canonical, KDE or Anthropic. Windows is a trademark of Microsoft; Ubuntu is a trademark of Canonical.
+Windi is an independent project. It is not made, approved or supported by Microsoft, Canonical or KDE. Windows is a trademark of Microsoft; Ubuntu is a trademark of Canonical.
