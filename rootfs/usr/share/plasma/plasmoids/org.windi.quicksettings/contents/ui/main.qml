@@ -172,7 +172,8 @@ PlasmoidItem {
         // One step of a wheel is 120. A touchpad sends many small pieces, and scrolling sideways none for y.
         property real turned: 0
         onWheel: event => {
-            turned += event.angleDelta.y * (event.inverted ? -1 : 1)
+            const d = event.angleDelta.y * (event.inverted ? -1 : 1)
+            turned = (d * turned < 0 ? 0 : turned) + d          // turning around starts from zero
             const steps = Math.trunc(turned / 120)
             if (steps === 0) return
             turned -= steps * 120
