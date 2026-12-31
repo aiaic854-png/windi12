@@ -17,8 +17,9 @@ Many Windows programs work. Some don't: games with kernel anti-cheat, recent Ado
   command -v wine >/dev/null || { kdialog --title "$title" --error "Wine was not installed. Check your internet connection and try again."; exit 1; }
 fi
 [ $# -gt 0 ] || { kdialog --title "$title" --msgbox "Windows programs are ready. Double-click any .exe or .msi file to run it."; exit 0; }
+file="$(realpath -- "$1")"; shift            # the folder changes below, so a relative path would no longer fit
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-winemenubuilder.exe=d}"
-case "${1,,}" in
-  *.msi) exec wine msiexec /i "$1" ;;
-  *)     cd "$(dirname "$1")" && exec wine "$@" ;;
+case "${file,,}" in
+  *.msi) exec wine msiexec /i "$file" "$@" ;;
+  *)     cd "$(dirname "$file")" && exec wine "$file" "$@" ;;
 esac

@@ -1,12 +1,35 @@
 #!/bin/bash
 # taskbar get | center | left: where the Start button and app icons sit
+# taskbar widgets: opens the widgets, like Win+W
+#
+# In the middle:  widgets, space, Start, apps, space, tray ...
+# On the left:    Start, apps, space, widgets, tray ...
 script() { dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1"; }
-find='var bar = null, first = null;
-panels().forEach(function (p) { p.widgets().forEach(function (w) { if (w.type === "org.windi.start") bar = p; }); });
-if (bar) bar.widgets().forEach(function (w) { if (w.index === 0) first = w; });'
+find='var bar = null, start = null, board = null;
+panels().forEach(function (p) { p.widgets().forEach(function (w) { if (w.type === "org.windi.start") { bar = p; start = w; } }); });
+function all() { return bar ? bar.widgets().sort(function (a, b) { return a.index - b.index; }) : []; }
+function before() { var last = null; all().some(function (w) { if (w.id === start.id) return true; last = w; return false; }); return last; }
+var gap = "org.kde.plasma.panelspacer";
+all().forEach(function (w) { if (w.type === "org.windi.widgets") board = w; });
+var middle = start && before() && before().type === gap;'
+# the spaces only work out their size anew when something about them changes
+settle() {
+  local v; for v in false true; do
+    script "$find all().forEach(function (w) { if (w.type === gap) { w.currentConfigGroup = ['General']; w.writeConfig('expanding', $v); w.reloadConfig(); } });"; sleep 0.2
+  done
+}
 case "${1:-}" in
-  get)    script "$find print(first && first.type !== 'org.kde.plasma.panelspacer' ? 'left' : 'center');" | tr -d ' \n' ;;
-  left)   script "$find if (first && first.type === 'org.kde.plasma.panelspacer') first.remove();" ;;
-  center) script "$find if (first && first.type !== 'org.kde.plasma.panelspacer') { var s = bar.addWidget('org.kde.plasma.panelspacer'); s.index = 0; }" ;;
-  *) echo "usage: taskbar get|center|left" >&2; exit 2 ;;
+  get)    script "$find print(middle || !start ? 'center' : 'left');" | tr -d ' \n' ;;
+  left)   script "$find if (start && middle) {
+            before().remove();
+            if (board) all().some(function (w) { if (w.type !== gap || w.index < start.index) return false; board.index = w.index; return true; });
+          }"; settle ;;
+  center) script "$find if (start && !middle) {
+            var space = bar.addWidget(gap); space.index = 0;
+            if (board) board.index = 0;
+          }"; settle ;;
+  widgets)
+    id="$(script "$find print(board ? board.id : '');" | tr -dc 0-9)"
+    [ -z "$id" ] || dbus-send --session --type=method_call --dest=org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component.invokeShortcut "string:activate widget $id" ;;
+  *) echo "usage: taskbar get|center|left|widgets" >&2; exit 2 ;;
 esac

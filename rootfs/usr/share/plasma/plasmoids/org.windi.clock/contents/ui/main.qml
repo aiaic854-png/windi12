@@ -21,6 +21,7 @@ PlasmoidItem {
     PlasmaClock.Clock { id: clock }
 
     NotificationManager.Settings { id: settings }
+    Focus { id: focusTime; settings: settings }
     NotificationManager.Notifications {
         id: history
         showExpired: true
@@ -74,6 +75,13 @@ PlasmoidItem {
                 spacing: 0
                 Text { anchors.right: root.vertical ? undefined : parent.right; text: root.timeText; color: Kirigami.Theme.textColor; font { family: Kirigami.Theme.defaultFont.family; pixelSize: root.vertical ? 11 : 13; weight: Font.Medium } }
                 Text { anchors.right: root.vertical ? undefined : parent.right; visible: !root.vertical; text: root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat); color: Kirigami.Theme.textColor; opacity: 0.85; font { family: Kirigami.Theme.defaultFont.family; pixelSize: 11 } }
+            }
+            Rectangle {        // how long the focus time still takes
+                visible: focusTime.running
+                Layout.alignment: Qt.AlignCenter
+                implicitWidth: remaining.implicitWidth + 14; implicitHeight: 20; radius: 10
+                color: Qt.alpha(Kirigami.Theme.highlightColor, 0.16)
+                Text { id: remaining; anchors.centerIn: parent; text: focusTime.text; color: Kirigami.Theme.textColor; font { family: Kirigami.Theme.defaultFont.family; pixelSize: 11; weight: Font.DemiBold; features: { "tnum": 1 } } }
             }
             Rectangle {
                 visible: root.unread > 0
@@ -152,6 +160,29 @@ PlasmoidItem {
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.leftMargin: 10; Layout.rightMargin: 10; implicitHeight: 1; color: Qt.alpha(Kirigami.Theme.textColor, 0.09) }
-        Calendar { today: root.now; open: root.expanded; Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 6 }
+        Calendar { today: root.now; open: root.expanded; Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8 }
+
+        // ---- focus time
+        Rectangle { Layout.fillWidth: true; Layout.leftMargin: 10; Layout.rightMargin: 10; implicitHeight: 1; color: Qt.alpha(Kirigami.Theme.textColor, 0.09) }
+        RowLayout {
+            Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 8; Layout.bottomMargin: 6
+            spacing: 4
+            ColumnLayout {
+                spacing: 0
+                Layout.fillWidth: true
+                PC3.Label { text: focusTime.running ? i18n("Focus") + " · " + focusTime.text : i18n("Focus"); font { pixelSize: 13; weight: Font.DemiBold } Layout.fillWidth: true }
+                PC3.Label { visible: !focusTime.running; text: i18n("Notifications wait until it's over"); font.pixelSize: 11; opacity: 0.65; elide: Text.ElideRight; Layout.fillWidth: true }
+                Rectangle {
+                    visible: focusTime.running
+                    Layout.fillWidth: true; Layout.topMargin: 6; Layout.rightMargin: 12
+                    implicitHeight: 5; radius: 2.5; color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+                    Rectangle { width: parent.width * focusTime.part; height: 5; radius: 2.5; color: Kirigami.Theme.highlightColor }
+                }
+            }
+            PC3.ToolButton { visible: !focusTime.running; icon.name: "list-remove-symbolic"; Accessible.name: i18n("Shorter"); enabled: focusTime.minutes > 5; onClicked: focusTime.longer(-5); Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
+            PC3.Label { visible: !focusTime.running; text: i18n("%1 min", focusTime.minutes); horizontalAlignment: Text.AlignHCenter; Layout.preferredWidth: 48; font.pixelSize: 12 }
+            PC3.ToolButton { visible: !focusTime.running; icon.name: "list-add-symbolic"; Accessible.name: i18n("Longer"); enabled: focusTime.minutes < 120; onClicked: focusTime.longer(5); Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
+            PC3.Button { text: focusTime.running ? i18n("Stop") : i18n("Start"); highlighted: !focusTime.running; onClicked: focusTime.running ? focusTime.stop() : focusTime.start() }
+        }
     }
 }

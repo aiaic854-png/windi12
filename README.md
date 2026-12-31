@@ -6,14 +6,14 @@
 
 | Version | For whom | Download |
 |---|---|---|
-| **Windi 12 v0.3.1** | Everybody: the complete desktop | **[Download](https://github.com/aiaic854-png/windi12/releases/latest)** (1.31 GB) |
+| **Windi 12 v0.4.0** | Everybody: the complete desktop | **[Download](https://github.com/aiaic854-png/windi12/releases/latest)** (1.31 GB) |
 | **Windi kernel 0.1** (new, experimental) | Developers and the curious: Windi's own kernel and boot loader, text only | **[Download](https://github.com/aiaic854-png/windi12/raw/kernel-download/windi-kernel-0.1.iso)** (20 MB) |
 
-> **Early version (0.3).** It has been installed and tested in virtual machines, not yet on a real computer. Try it from a USB stick first, and back up your files before you install.
+> **Early version (0.4).** It has been installed and tested in virtual machines, not yet on a real computer. Try it from a USB stick first, and back up your files before you install.
 
-| Dark mode and Quick Settings | Start menu | Lock screen |
+| Snap Layouts | Search in Start | Dark mode and Widgets |
 |---|---|---|
-| ![Dark mode with Quick Settings open](docs/images/dark.png) | ![Start menu](docs/images/start.png) | ![Lock screen](docs/images/lock.png) |
+| ![Snap Layouts](docs/images/snap.png) | ![Search in the Start menu](docs/images/search.png) | ![Dark mode with Widgets](docs/images/dark.png) |
 
 ## All versions
 
@@ -21,19 +21,24 @@ Every version can still be downloaded. For normal use, take the newest.
 
 | Version | Released | What it brought | ISO size |
 |---|---|---|---|
-| 4: **[v0.3.1](https://github.com/aiaic854-png/windi12/releases/tag/v0.3.1)** | newest | Reliability: tested app by app, with 19 bugs fixed | 1.31 GB |
+| 5: **[v0.4.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.4.0)** | newest | Snap Layouts, Widgets, a better Start menu, focus time | 1.31 GB |
+| 4: [v0.3.1](https://github.com/aiaic854-png/windi12/releases/tag/v0.3.1) | 31 December 2026 | Reliability: tested app by app, with 19 bugs fixed | 1.31 GB |
 | 3: [v0.3.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.3.0) | 29 December 2026 | Own icons, silk wallpapers, round windows, new lock screen, Wi-Fi in two clicks | 1.31 GB |
 | 2: [v0.2.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.2.0) | 29 December 2026 | Quick Settings, floating taskbar, the Welcome app, new sign-in screen | 1.47 GB |
 | 1: [v0.1.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.1.0) | 27 December 2026 | The first test version | 1.75 GB |
 
 ## What you get
 
-- Floating taskbar, Start menu with search and pinned apps, round windows, own icons, four wallpapers in light and dark
+- Floating taskbar, round windows, own icons, six wallpapers in light and dark, and an accent colour that can follow the wallpaper
+- A Start menu that finds apps, files and settings, and shows what you can do with them
+- Snap Layouts (`Win+Z`, or drag a window to the top): give every window its place
+- Widgets (`Win+W`): weather, photos, notes and how busy the PC is. The weather only starts once you look for a city
 - Quick Settings (`Win+A`): pick a Wi-Fi network, connect headphones, choose a speaker, volume, brightness, dark mode, night light
-- Click the clock for a calendar and your notifications
+- Click the clock for a calendar, your notifications and a focus timer
 - A Welcome app that sets up your look and installs popular apps (Chrome, Spotify, Discord, Steam and more) with one click each
 - Plain app names: Files, Photos, Calculator, Task Manager, App Store
-- The shortcuts you know: `Win`, `Win+E`, `Win+I`, `Win+R`, `Win+V`, `Win+Shift+S`, `Win+arrows`
+- The shortcuts you know: `Win`, `Win+E`, `Win+I`, `Win+R`, `Win+V`, `Win+Shift+S`, `Win+Tab`, `Win+arrows`
+- Open a Word, Excel or PowerPoint file and Windi offers to get LibreOffice
 - Double-click an `.exe` and Windi offers to set up Wine, which runs many Windows programs
 - Security updates from Ubuntu 26.04 LTS, installed by themselves
 - Starts on UEFI computers with Secure Boot on
@@ -82,9 +87,10 @@ Windi was made with **Claude**, the AI from Anthropic, on top of Ubuntu and KDE 
 |---|---|
 | Base | Ubuntu 26.04 LTS packages, without snap |
 | Desktop | KDE Plasma 6 |
-| Start menu, Quick Settings, clock, window frames, sign-in and lock screens, Welcome, icons, wallpapers | Windi, in this repository |
+| Start menu, Quick Settings, clock, Widgets, Snap Layouts, window frames, sign-in and lock screens, Welcome, icons, wallpapers | Windi, in this repository |
 | Symbols on the icons | [Phosphor Icons](https://phosphoricons.com) (MIT). Anything we don't draw comes from KDE's Breeze icons |
 | Font | [Inter](https://rsms.me/inter/) |
+| Weather | [open-meteo.com](https://open-meteo.com) (CC BY 4.0) |
 | Installer | [Calamares](https://calamares.io) |
 | Browser | Firefox from Mozilla. It says "managed by your organization" because Windi turns off its usage reports and sponsored tiles |
 

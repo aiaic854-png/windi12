@@ -68,16 +68,30 @@ PlasmaCore.Dialog {
         width: menuWidth; height: menuHeight
         focus: true
 
-        function reset(text) { allApps = false; search.text = text; pinned.positionViewAtBeginning() }
+        function reset(text) { allApps = false; results.filter = "all"; search.text = text; pinned.positionViewAtBeginning() }
         function focusSearch() { search.forceActiveFocus() }
         function forgetEnter() { search.waiting = false }     // nothing may open after the menu was closed
         function searchWeb() { Qt.openUrlExternally("https://duckduckgo.com/?q=" + encodeURIComponent(search.text)); win.close() }
+        // Search calls an app "applications:org.kde.kcalc.desktop", the list of pinned apps leaves out the
+        // first part. Without this an app could be pinned twice.
+        function bare(id) { return String(id).replace(/^applications:/, "") }
+        property int pins: 0               // goes up when a pin changes, so that texts like "Unpin" follow
+        function isPinned(id) { return pins >= 0 && pinnedModel.favorites.indexOf(bare(id)) >= 0 }
+        function togglePin(id) { if (isPinned(id)) pinnedModel.removeFavorite(bare(id)); else pinnedModel.addFavorite(bare(id)); pins++ }
+        function path(url) { return decodeURIComponent(String(url).replace("file://", "")) }
+        function showInFolder(url) {
+            // for the shell, and for dbus-send, which takes a comma as the start of the next file
+            const quoted = "'" + url.replace(/'/g, "%27").replace(/,/g, "%2C") + "'"
+            shell.run("dbus-send --session --print-reply --dest=org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems array:string:" + quoted + " string:''")
+            win.close()
+        }
         function launch(model, row, action, arg) {
             if (model.trigger(row, action === undefined ? "" : action, arg === undefined ? null : arg)) win.close()
         }
 
         Keys.onEscapePressed: {
             if (searching) search.text = ""
+            else if (letters.visible) letters.visible = false
             else if (allApps) allApps = false
             else win.close()
         }
@@ -135,7 +149,7 @@ PlasmaCore.Dialog {
                 // search loads a lot, and on a slow computer the menu itself stands still for seconds then.
                 property int patience: 0
                 onTextChanged: {
-                    waiting = false; patience = 100; results.currentIndex = 0
+                    waiting = false; patience = 100; results.reset()
                     // Without the spaces around it: for "text " after "text" Plasma does not search again,
                     // and from then on it would never tell when a search has finished.
                     const words = text.trim()
@@ -149,19 +163,25 @@ PlasmaCore.Dialog {
                     // the older search can still end between the last letter and the start of the next search
                     function onQueryFinished() { if (search.started) { search.finished = true; if (search.waiting) search.go() } }
                 }
+                // the filters under the search box: Plasma searches again by itself, with other helpers
+                function narrow() {
+                    results.reset(); started = fresh = finished = false; freshen.stop()
+                    runnerModel.runners = { all: [], apps: ["krunner_services"], settings: ["krunner_systemsettings"], files: ["baloosearch", "krunner_recentdocuments", "krunner_placesrunner", "locations"] }[results.filter]
+                }
                 Timer { id: freshen; interval: 450; onTriggered: search.fresh = true }
                 Timer { running: search.waiting; interval: 100; repeat: true; onTriggered: { search.patience -= 1; search.go() } }
                 Keys.onDownPressed: event => {
-                    if (view.searching) results.incrementCurrentIndex()
+                    if (view.searching) results.down()
                     else if (view.allApps) { list.forceActiveFocus(); list.currentIndex = 0 }
                     else { pinned.forceActiveFocus(); pinned.currentIndex = 0 }
                 }
-                Keys.onUpPressed: if (view.searching) results.decrementCurrentIndex()
+                Keys.onUpPressed: if (view.searching) results.up()
                 function go() {
                     if (!view.searching) { waiting = false; return }
-                    const chosen = results.count > 0 && (results.currentIndex > 0 || finished || fresh)
+                    if (results.web) { waiting = false; return view.searchWeb() }
+                    const chosen = results.count > 0 && (results.row > 0 || finished || fresh)
                     waiting = !chosen && !finished && patience > 0
-                    if (chosen) view.launch(results.model, Math.max(0, results.currentIndex))
+                    if (chosen) view.launch(results.source, results.row)
                     else if (!waiting) view.searchWeb()
                 }
                 Keys.onReturnPressed: go()
@@ -203,12 +223,26 @@ PlasmaCore.Dialog {
                 currentIndex: -1
                 keyNavigationEnabled: true
                 onActiveFocusChanged: if (!activeFocus) currentIndex = -1
+                // dragging an app to another place
+                property int carried: -1
+                moveDisplaced: Transition { NumberAnimation { properties: "x,y"; duration: 170; easing.type: Easing.OutCubic } }
+                function carry(x, y) {
+                    ghost.x = x - ghost.width / 2; ghost.y = y - contentY - ghost.height / 2
+                    const to = indexAt(Math.max(1, Math.min(width - 1, x)), Math.max(1, Math.min(contentHeight - 1, y)))
+                    if (carried >= 0 && to >= 0 && to !== carried) { pinnedModel.moveRow(carried, to); carried = to }
+                }
+                Kirigami.Icon { id: ghost; roundToIconSize: false; parent: pinned; visible: pinned.carried >= 0; width: 50; height: 50; z: 5; opacity: 0.95 }
                 Keys.onUpPressed: event => { if (currentIndex < 6) view.focusSearch(); else event.accepted = false }
                 Keys.onReturnPressed: view.launch(pinnedModel, currentIndex)
                 Keys.onEnterPressed: view.launch(pinnedModel, currentIndex)
                 delegate: AppTile {
                     width: pinned.cellWidth; height: pinned.cellHeight
                     selected: GridView.isCurrentItem && pinned.activeFocus
+                    movable: true
+                    lifted: pinned.carried === index
+                    onPicked: { ghost.source = model.decoration; pinned.carried = index }
+                    onCarried: (px, py) => pinned.carry(x + px, y + py)
+                    onDropped: pinned.carried = -1
                     onTriggered: view.launch(pinnedModel, index)
                     onMenuRequested: (x, y) => contextMenu.openFor(this, model, pinnedModel, index, x, y)
                 }
@@ -231,6 +265,7 @@ PlasmaCore.Dialog {
                     width: recent.cellWidth; height: recent.cellHeight
                     visible: y + height <= recent.height
                     onTriggered: view.launch(recentModel, index)
+                    onMenuRequested: (x, y) => contextMenu.openFor(this, model, recentModel, index, x, y)
                 }
                 PC3.Label {
                     visible: recent.count === 0
@@ -255,6 +290,7 @@ PlasmaCore.Dialog {
                 onClicked: view.allApps = false
             }
             PC3.ScrollView {
+                visible: !letters.visible
                 anchors { top: allHeader.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 26; rightMargin: 16; topMargin: 8 }
                 ListView {
                     id: list
@@ -263,10 +299,16 @@ PlasmaCore.Dialog {
                     model: appsModel.count > 0 ? appsModel.modelForRow(0) : null
                     boundsBehavior: Flickable.StopAtBounds
                     section.property: "group"
-                    section.delegate: PC3.Label {
+                    section.delegate: Item {
+                        id: letter
                         required property string section
-                        text: section; leftPadding: 12; height: 34
-                        verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold; opacity: 0.8
+                        width: 52; height: 36
+                        Accessible.role: Accessible.Button
+                        Accessible.name: i18n("%1: choose a letter", section)
+                        Accessible.onPressAction: letters.visible = true
+                        Rectangle { anchors { fill: parent; margins: 2 } radius: 8; color: Kirigami.Theme.textColor; opacity: letterArea.containsMouse ? 0.08 : 0 }
+                        PC3.Label { x: 12; anchors.verticalCenter: parent.verticalCenter; text: letter.section; font.weight: Font.DemiBold; opacity: 0.8 }
+                        MouseArea { id: letterArea; anchors.fill: parent; hoverEnabled: true; onClicked: letters.visible = true }
                     }
                     Keys.onUpPressed: event => { if (currentIndex < 1) view.focusSearch(); else event.accepted = false }
                     Keys.onReturnPressed: view.launch(model, currentIndex)
@@ -282,34 +324,48 @@ PlasmaCore.Dialog {
             }
         }
 
-        // ---- search results --------------------------------------------------
-        PC3.ScrollView {
-            anchors { fill: home; leftMargin: 26; rightMargin: 16 }
-            visible: view.searching
-            ListView {
-                id: results
-                clip: true
-                model: runnerModel.count > 0 ? runnerModel.modelForRow(0) : null
-                boundsBehavior: Flickable.StopAtBounds
-                section.property: "group"
-                section.delegate: PC3.Label {
-                    required property string section
-                    text: section; leftPadding: 12; height: 34
-                    verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold; opacity: 0.8
-                }
-                delegate: ResultRow {
-                    width: results.width - 12; height: 52
-                    selected: ListView.isCurrentItem
-                    onTriggered: view.launch(results.model, index)
-                    onMenuRequested: (x, y) => contextMenu.openFor(this, model, results.model, index, x, y)
-                }
-                footer: ResultRow {
-                    width: results.width - 12; height: 52
-                    model: ({ display: i18n("Search the web for “%1”", search.text), description: i18n("Opens your browser"), decoration: "applications-internet" }); index: -1
-                    selected: results.count === 0
-                    onTriggered: view.searchWeb()
+        // the alphabet, to jump through a long list of apps
+        Grid {
+            id: letters
+            anchors { horizontalCenter: home.horizontalCenter; top: home.top; topMargin: 64 }
+            visible: false
+            opacity: visible ? 1 : 0
+            columns: 6; spacing: 10
+            Connections { target: view; function onAllAppsChanged() { letters.visible = false } function onSearchingChanged() { letters.visible = false } }
+            Repeater {
+                model: list.model ? list.model.sections : null
+                Rectangle {
+                    id: key
+                    required property var model
+                    width: 64; height: 52; radius: 12
+                    color: Qt.alpha(keyArea.containsMouse ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor, keyArea.containsMouse ? 0.9 : 0.05)
+                    border { width: 1; color: Qt.alpha(Kirigami.Theme.textColor, 0.08) }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: model.section
+                    Accessible.onPressAction: jump()
+                    function jump() { letters.visible = false; list.positionViewAtIndex(model.firstIndex, ListView.Beginning) }
+                    PC3.Label { anchors.centerIn: parent; text: key.model.section; font { pixelSize: 18; weight: Font.DemiBold } color: keyArea.containsMouse ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor }
+                    MouseArea { id: keyArea; anchors.fill: parent; hoverEnabled: true; onClicked: key.jump() }
                 }
             }
+        }
+
+        // ---- search results --------------------------------------------------
+        SearchPage {
+            id: results
+            anchors { fill: home; topMargin: -4 }
+            visible: view.searching
+            source: runnerModel.count > 0 ? runnerModel.modelForRow(0) : null
+            words: search.text.trim()
+            isPinned: view.isPinned
+            onFilterChanged: { search.narrow(); view.focusSearch() }
+            onOpened: row => view.launch(source, row)
+            onActed: (row, action, argument) => view.launch(source, row, action, argument)
+            onSearchedWeb: view.searchWeb()
+            onPinned: id => view.togglePin(id)
+            onPinnedToTaskbar: file => containmentInterface.addLauncher(win.applet, 2, view.path(file))
+            onShown: url => view.showInFolder(url)
+            onMenuRequested: (item, m, index, x, y) => contextMenu.openFor(item, m, source, index, x, y)
         }
 
         // ---- user and power --------------------------------------------------
@@ -375,12 +431,13 @@ PlasmaCore.Dialog {
             property var entry: ({})
             property var source: null
             property int row: -1
-            readonly property bool pinnedAlready: !!entry.id && pinnedModel.isFavorite(entry.id)
+            readonly property bool app: /\.desktop$/.test(entry.id ?? "") || /\.desktop$/.test(entry.file ?? "")
+            readonly property bool pinnedAlready: !!entry.id && view.isPinned(entry.id)
 
             function openFor(item, m, model, index, x, y) {
-                entry = { id: m.favoriteId, name: m.display, file: m.url ? m.url.toString().replace("file://", "") : "" }
+                entry = { id: m.favoriteId ?? "", name: m.display, url: m.url ? m.url.toString() : "", file: m.url ? view.path(m.url) : "" }
                 source = model; row = index
-                if (!entry.id) return
+                if (!entry.id && !entry.url) return
                 visualParent = item
                 open(x, y)
             }
@@ -391,13 +448,23 @@ PlasmaCore.Dialog {
             PlasmaExtras.MenuItem {
                 text: contextMenu.pinnedAlready ? i18n("Unpin from Start") : i18n("Pin to Start")
                 icon: contextMenu.pinnedAlready ? "window-unpin" : "window-pin"
-                onClicked: contextMenu.pinnedAlready ? pinnedModel.removeFavorite(contextMenu.entry.id)
-                                                     : pinnedModel.addFavorite(contextMenu.entry.id)
+                visible: contextMenu.app && (contextMenu.entry.id ?? "") !== ""
+                onClicked: view.togglePin(contextMenu.entry.id)
             }
             PlasmaExtras.MenuItem {
                 text: i18n("Pin to taskbar"); icon: "window-pin"
                 visible: (contextMenu.entry.file ?? "").endsWith(".desktop")
-                onClicked: containmentInterface.addLauncher(Plasmoid, 2, contextMenu.entry.file)   // 2 = task manager
+                onClicked: containmentInterface.addLauncher(win.applet, 2, contextMenu.entry.file)   // 2 = task manager
+            }
+            PlasmaExtras.MenuItem {
+                text: i18n("Show in folder"); icon: "folder-open-symbolic"
+                visible: !contextMenu.app && (contextMenu.entry.url ?? "").startsWith("file:")
+                onClicked: view.showInFolder(contextMenu.entry.url)
+            }
+            PlasmaExtras.MenuItem {
+                text: i18n("Remove from this list"); icon: "edit-delete-remove-symbolic"
+                visible: contextMenu.source === recentModel
+                onClicked: recentModel.trigger(contextMenu.row, "forget", null)
             }
         }
     }

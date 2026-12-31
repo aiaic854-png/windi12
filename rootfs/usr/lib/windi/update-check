@@ -18,7 +18,9 @@ if [ -n "$newest" ] && [ "${newest#/boot/vmlinuz-}" != "$(uname -r)" ]; then
   exit 0
 fi
 
-system="$(LC_ALL=C apt list --upgradable 2>/dev/null | grep -c 'upgradable from')"
+# What would really be installed now. "apt list --upgradable" also counts updates that Ubuntu hands out
+# in stages, and those would be announced for days while the App Store has nothing to install.
+system="$(LC_ALL=C apt-get -s --with-new-pkgs upgrade 2>/dev/null | grep -c '^Inst ')"
 apps="$(timeout 2m flatpak remote-ls --updates --app --columns=application 2>/dev/null | grep -c .)"
 total=$(( system + apps ))
 [ "$total" -gt 0 ] || exit 0

@@ -5,6 +5,9 @@ panel.height = 48
 panel.floating = true
 panel.opacity = "translucent"
 
+var board = panel.addWidget("org.windi.widgets")     // weather, this PC, photos and notes
+board.globalShortcut = "Meta+W"
+
 panel.addWidget("org.kde.plasma.panelspacer")
 panel.addWidget("org.windi.start")
 

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Office Documents
+Name[es]=Documentos de Office
+Comment=Opens Word, Excel and PowerPoint files, and gets LibreOffice when it isn't there yet
+Comment[es]=Abre archivos de Word, Excel y PowerPoint, y descarga LibreOffice si aún no está
+Exec=windi-office %F
+Icon=get-office
+NoDisplay=true
+MimeType=application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;application/rtf;application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.spreadsheet;application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.oasis.opendocument.presentation;
+StartupNotify=true

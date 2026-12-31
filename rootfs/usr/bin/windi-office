@@ -1,0 +1,28 @@
+#!/bin/bash
+# Opens Office documents (Word, Excel, PowerPoint, OpenDocument). LibreOffice takes more than 1 GB on
+# disk, so Windi downloads it the first time it is needed. Afterwards it opens these files itself.
+title="Office documents"; app=org.libreoffice.LibreOffice
+ready() { command -v flatpak >/dev/null && flatpak info "$app" >/dev/null 2>&1; }
+start() { exec flatpak run --file-forwarding "$app" @@ "$@" @@; }
+ready && { [ $# -gt 0 ] && start "$@"; exec flatpak run "$app"; }
+
+if grep -qw boot=casper /proc/cmdline; then
+  kdialog --title "$title" --icon windi-logo --msgbox "Office documents open in LibreOffice, which doesn't fit while Windi runs from the USB stick. Install Windi first, then open this file again."
+  exit 0
+fi
+kdialog --title "$title" --icon get-office --yes-label "Get LibreOffice" --no-label "Not now" --yesno \
+"To open Word, Excel and PowerPoint files, Windi needs LibreOffice. It is free, and you only do this once.
+
+The download is several hundred megabytes, so it can take a few minutes." || exit 0
+
+# a small window that shows it is still busy; closing it doesn't stop the installation
+bar="$(kdialog --title "$title" --icon get-office --progressbar "Installing LibreOffice. Your document opens when it is ready." 0)"
+/usr/lib/windi/get-app install "$app"; result=$?
+# shellcheck disable=SC2086     # two words: the program and the path of the window
+[ -n "$bar" ] && qdbus6 $bar close >/dev/null 2>&1
+if ! ready; then
+  [ "$result" = 4 ] && why="There is no internet connection. Connect first, then open the file again." || why="LibreOffice could not be installed. Check your internet connection and try again."
+  kdialog --title "$title" --error "$why"; exit 1
+fi
+[ $# -gt 0 ] && start "$@"
+exec flatpak run "$app"

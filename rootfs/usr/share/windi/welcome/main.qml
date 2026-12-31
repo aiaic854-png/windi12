@@ -145,7 +145,7 @@ QQC2.ApplicationWindow {
     component Heading: QQC2.Label { font { pixelSize: 14; weight: Font.DemiBold } Layout.fillWidth: true; Layout.topMargin: 2 }
     component Key: Rectangle {
         property alias text: cap.text
-        implicitWidth: Math.max(30, cap.implicitWidth + 16); implicitHeight: 28; radius: 7
+        implicitWidth: Math.max(30, cap.implicitWidth + 16); implicitHeight: 27; radius: 7
         color: Kirigami.Theme.alternateBackgroundColor
         border.color: Qt.alpha(Kirigami.Theme.textColor, 0.22)
         QQC2.Label { id: cap; anchors.centerIn: parent; font { pixelSize: 12; weight: Font.DemiBold } }
@@ -178,7 +178,7 @@ QQC2.ApplicationWindow {
         Image {
             id: art
             height: parent.height; width: height * 16 / 9
-            source: "file:///usr/share/wallpapers/WindiSilk/contents/images_dark/1920x1080.webp"
+            source: "file:///usr/share/wallpapers/" + (win.wallpaper || "WindiSilk") + "/contents/images_dark/1920x1080.webp"
             sourceSize.height: 900
             asynchronous: true
             x: -(width - hero.width) * (0.12 + 0.84 * win.page / (win.pages.length - 1))
@@ -221,7 +221,8 @@ QQC2.ApplicationWindow {
             }
             Card { icon: "preferences-desktop-theme-global"; heading: qsTr("Choose your look"); text: qsTr("Light or dark, your colour, your wallpaper, taskbar icons in the middle or on the left."); onClicked: win.page = 1 }
             Card { icon: "plasmadiscover"; heading: qsTr("Add your apps"); text: qsTr("Chrome, Spotify, Discord, Steam and more, with one click each."); onClicked: win.page = 2 }
-            Card { icon: "preferences-desktop-keyboard"; heading: qsTr("Learn the shortcuts"); text: qsTr("Win+E, Win+A, Win+Shift+S and the rest."); onClicked: win.page = 4 }
+            Card { visible: !win.live; icon: "windi-widgets"; heading: qsTr("Open your widgets"); text: qsTr("The weather in your city, your photos, notes and how busy this PC is. Also with Win+W."); onClicked: shell.run("/usr/lib/windi/taskbar widgets") }
+            Card { icon: "preferences-desktop-keyboard"; heading: qsTr("Learn the shortcuts"); text: qsTr("Win+Z, Win+A, Win+Shift+S and the rest."); onClicked: win.page = 4 }
             Item { Layout.fillHeight: true }
         }
 
@@ -241,13 +242,13 @@ QQC2.ApplicationWindow {
             }
             Heading { text: qsTr("Wallpaper") }
             RowLayout {
-                spacing: 12
+                spacing: 10
                 Repeater {
-                    model: [["WindiSilk", qsTr("Silk")], ["WindiEmber", qsTr("Ember")], ["WindiLagoon", qsTr("Lagoon")], ["WindiAurora", qsTr("Aurora")]]
+                    model: [["WindiSilk", qsTr("Silk")], ["WindiEmber", qsTr("Ember")], ["WindiLagoon", qsTr("Lagoon")], ["WindiBlossom", qsTr("Blossom")], ["WindiGraphite", qsTr("Graphite")], ["WindiAurora", qsTr("Aurora")]]
                     Choice {
                         id: wp
                         required property var modelData
-                        label: modelData[1]; chosen: win.wallpaper === modelData[0]
+                        label: modelData[1]; chosen: win.wallpaper === modelData[0]; pictureHeight: 58
                         onPicked: { win.wallpaper = modelData[0]; shell.run("/usr/lib/windi/wallpaper " + modelData[0]) }
                         Image { anchors { fill: parent; margins: 1 } fillMode: Image.PreserveAspectCrop; source: "file:///usr/share/windi/preview/" + wp.modelData[0] + (win.dark ? "-dark" : "-light") + ".webp" }
                     }
@@ -257,13 +258,18 @@ QQC2.ApplicationWindow {
             RowLayout {
                 spacing: 12
                 Repeater {
-                    model: ["#3a60f2", "#0a84c6", "#0f8f8a", "#2d8a43", "#b86200", "#d13b45", "#cf3d8c", "#8a4bf0"]
+                    model: ["#3a60f2", "#0a84c6", "#0f8f8a", "#2d8a43", "#b86200", "#d13b45", "#cf3d8c", "#8a4bf0", "wallpaper"]
                     Rectangle {
                         id: dot
                         required property string modelData
                         required property int index
                         readonly property bool chosen: win.accent === modelData || (win.accent === "" && index === 0)
-                        width: 32; height: 32; radius: 16; color: modelData
+                        readonly property bool follows: modelData === "wallpaper"        // a colour that suits the wallpaper
+                        width: 32; height: 32; radius: 16; color: follows ? "transparent" : modelData
+                        Rectangle {
+                            visible: dot.follows; anchors.fill: parent; radius: 16; rotation: 45
+                            gradient: Gradient { GradientStop { position: 0; color: "#ffb03a" } GradientStop { position: 0.35; color: "#ee4f9e" } GradientStop { position: 0.7; color: "#6a45f0" } GradientStop { position: 1; color: "#22b8e6" } }
+                        }
                         border.width: activeFocus ? 2 : 0; border.color: Kirigami.Theme.textColor
                         scale: dotArea.containsMouse ? 1.12 : 1
                         Behavior on scale { NumberAnimation { duration: 100 } }
@@ -271,7 +277,7 @@ QQC2.ApplicationWindow {
                         function pick() { win.accent = modelData; shell.run("/usr/lib/windi/accent " + (index === 0 ? "default" : "'" + modelData + "'")) }
                         Accessible.role: Accessible.RadioButton
                         Accessible.checked: chosen
-                        Accessible.name: [qsTr("Windi blue"), qsTr("Sky"), qsTr("Teal"), qsTr("Green"), qsTr("Amber"), qsTr("Red"), qsTr("Pink"), qsTr("Violet")][index]
+                        Accessible.name: [qsTr("Windi blue"), qsTr("Sky"), qsTr("Teal"), qsTr("Green"), qsTr("Amber"), qsTr("Red"), qsTr("Pink"), qsTr("Violet"), qsTr("From the wallpaper")][index]
                         Accessible.onPressAction: pick()
                         Keys.onSpacePressed: pick()
                         Keys.onReturnPressed: pick()
@@ -279,6 +285,7 @@ QQC2.ApplicationWindow {
                         MouseArea { id: dotArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dot.pick() }
                     }
                 }
+                QQC2.Label { visible: win.accent === "wallpaper"; text: qsTr("From the wallpaper"); opacity: 0.72; font.pixelSize: 12 }
                 Item { Layout.fillWidth: true }
             }
             Heading { text: qsTr("Taskbar icons") }
@@ -367,6 +374,7 @@ QQC2.ApplicationWindow {
                 model: [
                     [["Win"], qsTr("Start menu. Just start typing to search")], [["Win", "A"], qsTr("Quick Settings: Wi-Fi, sound, dark mode")],
                     [["Win", "E"], qsTr("Files")], [["Win", "I"], qsTr("Settings")],
+                    [["Win", "W"], qsTr("Widgets: weather, photos and notes")], [["Win", "Z"], qsTr("Snap Layouts: give every window its place")],
                     [["Win", "V"], qsTr("Clipboard history")], [["Win", "Shift", "S"], qsTr("Screenshot of a part of the screen")],
                     [["Win", "← ↑ → ↓"], qsTr("Snap a window to a side, make it full size, put it away")], [["Win", "Tab"], qsTr("Task View: all windows and desktops")],
                     [["Win", "L"], qsTr("Lock the computer")], [["Ctrl", "Shift", "Esc"], qsTr("Task Manager")]
@@ -374,7 +382,7 @@ QQC2.ApplicationWindow {
                 RowLayout {
                     id: line
                     required property var modelData
-                    Layout.fillWidth: true; Layout.fillHeight: true; Layout.maximumHeight: 52
+                    Layout.fillWidth: true; Layout.fillHeight: true; Layout.maximumHeight: 48
                     spacing: 6
                     Row {
                         Layout.preferredWidth: 190

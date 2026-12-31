@@ -15,7 +15,9 @@ You don't need to be a programmer. The most useful things right now:
 | Files left out to save space | `config/exclude.list` |
 | Start menu | `rootfs/usr/share/plasma/plasmoids/org.windi.start/` |
 | Quick Settings | `rootfs/usr/share/plasma/plasmoids/org.windi.quicksettings/` |
-| Clock, calendar, notifications | `rootfs/usr/share/plasma/plasmoids/org.windi.clock/` |
+| Clock, calendar, notifications, focus time | `rootfs/usr/share/plasma/plasmoids/org.windi.clock/` |
+| Widgets | `rootfs/usr/share/plasma/plasmoids/org.windi.widgets/` |
+| Snap Layouts, Win+Up and Win+Down | `rootfs/usr/share/kwin-wayland/scripts/org.windi.snap/` |
 | Welcome app | `rootfs/usr/share/windi/welcome/main.qml` |
 | Boot menu | `scripts/make-grub-theme.sh`, `assets/grub.cfg` |
 | Taskbar layout | `rootfs/usr/share/plasma/look-and-feel/org.windi.light.desktop/contents/layouts/` (keep the copy in `org.windi.dark.desktop` the same) |

@@ -32,7 +32,7 @@ ColumnLayout {
         columns: 7; columnSpacing: 0; rowSpacing: 0
         uniformCellWidths: true
         Layout.fillWidth: true
-        WheelHandler { property real turned: 0; onWheel: event => { turned += event.angleDelta.y; if (Math.abs(turned) >= 120) { cal.shift += turned < 0 ? 1 : -1; turned = 0 } } }
+        WheelHandler { property real turned: 0; onWheel: event => { const d = event.angleDelta.y; turned = (d * turned < 0 ? 0 : turned) + d; if (Math.abs(turned) >= 120) { cal.shift += turned < 0 ? 1 : -1; turned = 0 } } }
         Repeater {
             model: 7
             PC3.Label { required property int index; text: Qt.locale().standaloneDayName((index + cal.start) % 7, Locale.ShortFormat).slice(0, 2); font { pixelSize: 11; weight: Font.DemiBold } opacity: 0.6; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true; Layout.preferredHeight: 26; verticalAlignment: Text.AlignVCenter }

@@ -32,6 +32,13 @@ for u in windi-flathub.service windi-flathub.timer; do [ -e "rootfs/etc/systemd/
 for w in $(grep -rhoP '(?<=/usr/lib/windi/)[a-z-]+' rootfs scripts | sort -u); do [ -x "rootfs/usr/lib/windi/$w" ] || bad "missing or not executable: /usr/lib/windi/$w"; done
 for w in $(grep -rhoP '(?<=/usr/share/wallpapers/Windi)[A-Za-z]+' rootfs | sort -u); do grep -qi "\b$w\b" assets/make-wallpapers.py assets/make-silk.py || bad "nothing makes the wallpaper Windi$w"; done
 
+for w in $(grep -hoP '(?<=addWidget\(")org\.windi\.[a-z]+' $laf/org.windi.light.desktop/contents/layouts/*.js); do [ -e "rootfs/usr/share/plasma/plasmoids/$w/contents/ui/main.qml" ] || bad "the taskbar asks for $w, which does not exist"; done
+# the frame, the script and the shortcut that show the Snap Layouts have to agree on one name
+snap="Windi Snap Layouts at the button"
+grep -qF "\"$snap\"" frame/frame.cpp && grep -qF "\"$snap\"" rootfs/usr/share/kwin-wayland/scripts/org.windi.snap/contents/ui/main.qml || bad "the Maximize button and Snap Layouts use different names"
+# with Plasmoid instead of the applet itself, this call takes the whole taskbar down
+grep -rn 'addLauncher(Plasmoid' rootfs && bad "addLauncher needs the applet, not Plasmoid"
+
 # every line in exclude.list is a path, and licence files are always kept
 grep -vE '^(#.*|\+?/[^ ]+)?$' config/exclude.list && bad "config/exclude.list has a line that is not a path"
 grep -qxF '+/usr/share/doc/*/copyright' config/exclude.list || bad "config/exclude.list would leave out the licence files"
@@ -49,7 +56,7 @@ for p in squashfs-tools rsync os-prober efibootmgr dosfstools; do grep -qx "$p" 
 # the generated themes must be valid and must not use strokes in stretched frames
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 python3 assets/make-theme.py "$tmp" && python3 assets/make-wallpapers.py "$tmp/w" && python3 assets/make-icons.py "$tmp" >/dev/null && python3 assets/make-avatars.py "$tmp/a" || bad "theme generator"
-if python3 -c "import numpy, PIL" 2>/dev/null; then for n in Silk Ember Lagoon; do python3 assets/make-silk.py $n light 320 "$tmp/s.png" || bad "wallpaper $n"; done; fi
+if python3 -c "import numpy, PIL" 2>/dev/null; then for n in Silk Ember Lagoon Blossom Graphite; do python3 assets/make-silk.py $n light 320 "$tmp/s.png" || bad "wallpaper $n"; done; fi
 # every icon our own programs ask for must exist (in our theme or in Breeze, which we list here)
 for i in $(grep -rhoP '(?<=icon: "|source: "|name: ")(windi|get|preferences|network|audio|battery|media|folder)-[a-z0-9-]+(?=")' rootfs/usr/share | sort -u); do
   ls "$tmp"/icons/Windi/*/"$i.svg" >/dev/null 2>&1 || [ "$i" = windi-logo ] || [ "$i" = windi-taskview ] || bad "no icon called $i"

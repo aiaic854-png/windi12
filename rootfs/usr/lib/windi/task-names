@@ -1,0 +1,21 @@
+#!/bin/sh
+# Task View and Alt+Tab show the title a program gives its window, with KDE's own names in it:
+# "Home — Dolphin". This makes both use Windi's names, like the title bars do. It changes one word
+# in each file, and nothing when that word isn't there. apt runs it after every update
+# (/etc/apt/apt.conf.d/53windi-names), because a new KWin brings its own files again.
+names='import "file:///usr/share/windi/names.js" as Windi'
+patch() {   # patch FILE OLD NEW
+  [ -f "$1" ] && ! grep -qF "$names" "$1" && grep -qF "$2" "$1" || return 0
+  { sed "0,/^import org.kde.kirigami as Kirigami\$/s||import org.kde.kirigami as Kirigami\n$names|; s|$2\$|$3|" "$1" > "$1.windi" && grep -qF "$names" "$1.windi" && cat "$1.windi" > "$1"; } || true
+  rm -f "$1.windi"
+}
+[ -e /usr/share/windi/names.js ] || exit 0
+patch /usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/private/effects/WindowHeapDelegate.qml "text: thumb.window.caption" "text: Windi.plain(thumb.window.caption)"
+patch /usr/share/kwin-wayland/tabbox/thumbnail_grid/contents/ui/main.qml "text: model.caption" "text: Windi.plain(model.caption)"
+# and the picture an app has in the Start menu
+view=/usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/private/effects/WindowHeapDelegate.qml
+if grep -qsF "$names" "$view"; then sed -i 's/source: thumb.window.icon$/source: Windi.icon(thumb.window.desktopFileName) || thumb.window.icon/' "$view"
+  # KWin has a second copy of this file inside its library, and this line makes it take that one
+  sed -i '/^prefer /d' "${view%/*}/qmldir"
+fi
+exit 0

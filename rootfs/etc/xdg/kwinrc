@@ -5,6 +5,7 @@ ButtonsOnLeft=M
 ButtonsOnRight=IAX
 BorderSize=None
 BorderSizeAuto=false
+ShowToolTips=false
 
 [TabBox]
 LayoutName=thumbnail_grid
@@ -19,5 +20,6 @@ Placement=Centered
 blurEnabled=true
 contrastEnabled=true
 squashEnabled=true
+org.windi.snapEnabled=true
 magiclampEnabled=false
 wobblywindowsEnabled=false

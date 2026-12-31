@@ -1,0 +1,2 @@
+// Task View and Alt+Tab use Windi's app names; an update of KWin would undo that
+DPkg::Post-Invoke { "[ ! -x /usr/lib/windi/task-names ] || /usr/lib/windi/task-names"; };

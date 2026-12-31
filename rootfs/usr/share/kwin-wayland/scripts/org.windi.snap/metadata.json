@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{ "Name": "Windi project" }],
+        "Description": "Win+Z, the Maximize button or dragging a window to the top of the screen shows layouts to choose from",
+        "EnabledByDefault": true,
+        "Icon": "windi-logo",
+        "Id": "org.windi.snap",
+        "License": "GPL-3.0-or-later",
+        "Name": "Snap Layouts",
+        "Version": "0.4.0"
+    },
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

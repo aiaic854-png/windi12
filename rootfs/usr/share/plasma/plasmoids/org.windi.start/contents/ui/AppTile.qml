@@ -9,6 +9,12 @@ Item {
     property bool selected: false
     signal triggered()
     signal menuRequested(real x, real y)
+    // pulling the tile to another place
+    property bool movable: false
+    property bool lifted: false
+    signal picked()
+    signal carried(real x, real y)
+    signal dropped()
 
     Accessible.role: Accessible.Button
     Accessible.name: model.display ?? ""
@@ -24,6 +30,7 @@ Item {
         id: icon
         source: tile.model.decoration
         width: 44; height: 44
+        opacity: tile.lifted ? 0 : 1
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 10 }
         scale: mouse.pressed ? 0.88 : 1
         Behavior on scale { NumberAnimation { duration: 100 } }
@@ -35,12 +42,27 @@ Item {
         elide: Text.ElideRight
         maximumLineCount: 1
         font.pixelSize: 12
+        opacity: tile.lifted ? 0 : 1
     }
     MouseArea {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: event => event.button === Qt.RightButton ? tile.menuRequested(event.x, event.y) : tile.triggered()
+        property point grip
+        property bool moving: false
+        preventStealing: tile.movable
+        onPressed: event => { grip = Qt.point(event.x, event.y); moving = false }
+        onPositionChanged: event => {
+            if (!tile.movable || !(pressedButtons & Qt.LeftButton)) return
+            if (!moving && Math.abs(event.x - grip.x) + Math.abs(event.y - grip.y) > 10) { moving = true; tile.picked() }
+            if (moving) tile.carried(event.x, event.y)
+        }
+        onReleased: if (moving) tile.dropped()
+        onCanceled: { if (moving) tile.dropped(); moving = false }
+        onClicked: event => {
+            if (moving) return
+            if (event.button === Qt.RightButton) tile.menuRequested(event.x, event.y); else tile.triggered()
+        }
     }
 }
