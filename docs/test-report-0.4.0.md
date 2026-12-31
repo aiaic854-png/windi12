@@ -7,7 +7,7 @@
 | Where | What for |
 |---|---|
 | The built system in a container, at full speed, 1366 × 768 | The new parts, the shell, the scripts. Clicks and keys were sent to the real desktop, and the size of every window was read back from KWin |
-| QEMU, BIOS, started from the ISO | Start to the desktop, and what needs a graphics driver: blur, window pictures, Task View |
+| QEMU, BIOS and UEFI with Secure Boot, started from the ISO | Start to the desktop, and what needs a graphics driver: blur, window pictures, Task View |
 
 The container has no graphics driver, so KWin drew there without blur, shadows and window pictures. The virtual machine had no hardware acceleration and ran 10 to 20 times slower than a PC.
 
@@ -22,8 +22,8 @@ The container has no graphics driver, so KWin drew there without blur, shadows a
 | 5 | Taskbar icons moved to the left and back were off the middle | KDE's spaces did not work out their size again | Left and middle, twice in a row |
 | 6 | `Win+Down` put a full-size window away at once, and `Win+Left` followed by `Win+Up` did not go to the corner | KDE's own shortcuts | 13 steps, size read back after each |
 | 7 | Office files opened in Zip Files | They are zip files inside, and nothing else claimed them | A `.docx` asks to get LibreOffice. The download itself was not tested |
-| 8 | Task View and `Alt+Tab` said "Home — Dolphin" | KDE's names. For Task View KWin also used a second copy of the file inside its library | @TASKVIEW@ |
-| 9 | Task Manager showed a red error without a graphics driver | Its Overview wants to measure a graphics chip | The page is made and valid; see the limits |
+| 8 | Task View and `Alt+Tab` said "Home — Dolphin" | KDE's names. For Task View KWin also used a second copy of the file inside its library | Both say "Home — Files" |
+| 9 | Task Manager showed a red error without a graphics driver | Its Overview wants to measure a graphics chip | The gauge is gone. **Not fully checked:** the container has no disk and no network either, so it still showed the message there, and in the virtual machine the page never finished loading |
 | 10 | The message about updates counted some that could not be installed yet | `apt list` also names updates that are handed out in stages | The new command runs without administrator rights |
 | 11 | `windi-run-exe folder/setup.exe` did not find the file | The folder was changed first | Relative paths, spaces, `.exe` and `.MSI`, with a stand-in for Wine |
 
@@ -48,13 +48,27 @@ Found in the new parts while they were made, and fixed before release: with the 
 | First sign-in of a new account on the built system | Pass |
 | `scripts/check.sh` | Pass |
 
-@VM@
+## Final ISO
+
+`windi-12-0.4.0-amd64.iso`, 1,309,532,160 bytes, built from commit `3ddb9dc`. Later commits only change documents and pictures.
+
+SHA-256: `d85ea3ed8833f2f86614b3341329015a878e61a278bc076ebdfa7f4651d510f7`
+
+| Check | Result |
+|---|---|
+| Starts on UEFI with Secure Boot to the desktop | Pass, Secure Boot on, no failed system services. The picture shown while the desktop loads ran past its time limit, as in 0.3.1 |
+| Files, Snap Layouts and Task View on that machine | Pass |
+| Starts on BIOS to the desktop | Pass, with the build before it. Its source differs only in the colour of the snap preview and in hiding the disk gauge on the USB stick |
+| Snap Layouts with pictures of the windows, Widgets and Task View on BIOS | Pass, with the two builds before it |
+
+A build made by GitHub from the same source has another checksum, because the build date and the newest Ubuntu packages are part of it.
 
 ## Known limits
 
 - **No real hardware.** Wi-Fi, sound, sleep, touchpad, brightness, battery, Bluetooth and printing depend on the PC. Try the USB stick first.
-- **Not repeated for this version:** installing on a disk, encryption, installing next to Windows, UEFI with Secure Boot, updates, sleep. Their code did not change since 0.3.1, where they were tested.
+- **Not repeated for this version:** installing on a disk, encryption, installing next to Windows, updates, sleep. Their code did not change since 0.3.1, where they were tested.
 - **Weather:** the real service was not reached during the tests. If it doesn't answer, the card says so and tries again.
+- **Virtual machines without hardware acceleration:** with QEMU's processor model `max` the taskbar and Welcome crashed in the software that replaces the graphics driver. With the model `Nehalem` everything started. The first opening of Task View took more than 10 seconds there, and the Overview of Task Manager may never finish loading.
 - **Sleep** in a virtual machine: see the [report for 0.3.1](test-report-0.3.1.md#known-limits).
 - The weather in the pictures is an example, not a forecast.
 - The text editor keeps its own shade of grey in dark mode.
