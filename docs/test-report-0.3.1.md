@@ -17,13 +17,13 @@ The virtual machines had no hardware acceleration, so they ran 10 to 20 times sl
 | # | What was wrong | Cause | Checked after the fix |
 |---|---|---|---|
 | 1 | Closing Welcome closed every program opened from it, also installers at work | They were started as part of the window | Closed Welcome during a Wine set-up and during an installation: both went on |
-| 2 | `Enter` never started a web search in the Start menu | Plasma's "still searching" flag never goes back | Opens the browser |
-| 3 | Fast typing and `Enter` opened the wrong app or nothing | Results of older letters were used | 4 searches typed at full speed, each opened the right thing once |
+| 2 | `Enter` never started a web search in the Start menu | Plasma never says a search has finished once a space was typed | Opens the browser, also after a search with two words |
+| 3 | Fast typing and `Enter` opened the wrong app or nothing | Results of older letters were used | With a slow search service, the last letter typed 285 to 330 ms after the first ones: 46 of 46 right (34 of 46 with the first repair), and 16 of 16 with `Enter` at any moment. With a search that takes 6 seconds, `Enter` waits for it instead of opening the browser. Closing the menu cancels the wait |
 | 4 | The Settings button in Start did nothing when Settings was already open | Same cause as 1 | Brings the window back |
 | 5 | About 600 icons showed an unrelated picture | KDE shortens unknown names before asking the next theme | Names compared by script, and looked at in several apps |
 | 6 | All folder colours in Files looked the same | They were never drawn | 11 colours |
 | 7 | The accent colour was lost when light changed to dark | It was never saved | Survives light, dark and automatic |
-| 8 | Welcome always showed blue as the accent, and "Show this window at sign-in" worked once | The state was never read, or was overwritten | Shows the colour in use; the window appears at every sign-in while ticked, and not when unticked |
+| 8 | Welcome always showed blue as the accent, and "Show this window at sign-in" worked once | The state was never read, or was overwritten | Shows the colour in use; the window appears at every sign-in while ticked, and not when unticked. Also with a settings folder in another place |
 | 9 | Bluetooth file transfer stopped as soon as it started | Its address book part needs a GNOME service | The service stays up. No transfer: there was no Bluetooth device |
 | 10 | The Hotspot switch never worked | `dnsmasq` was missing | Hotspot on, code and password shown |
 | 11 | The App Store was not told about updates; an error after every `apt` command | The pattern that leaves out `gdb` also left out `gdbus` | No error |
@@ -60,22 +60,30 @@ Small improvements: window titles and icons use Windi's app names ("Home — Fil
 
 ## Final ISO
 
-`windi-12-0.3.1-amd64.iso`, 1,308,311,552 bytes, built from commit `23a73be`. Later commits only change documents and pictures.
+`windi-12-0.3.1-amd64.iso`, 1,308,311,552 bytes, built from commit `4bcddc4`. Later commits only change documents and pictures.
 
-SHA-256: `458c7cdab104e164edfe6b516718882cc1f19f538e785bae25814587c2709b70`
+SHA-256: `f1a2a150b243a79056156afe1aa2a7edc20fe9710c68bc3ebe657cefc752a175`
+
+Done with this ISO:
 
 | Check | Result |
 |---|---|
 | Checksum of the ISO, and of all 627 files in it | Pass |
 | Every Windi file in the ISO is the same as in the source | Pass. `kdeglobals` differs on purpose: the build adds to it |
-| Starts on BIOS to the desktop | Pass, no failed services |
-| Starts on UEFI with Secure Boot to the desktop | Pass, Secure Boot on, no failed services |
+| Starts on BIOS to the desktop | Pass, no failed system services, no crashes |
+| Starts on UEFI with Secure Boot to the desktop | Pass, Secure Boot on, no failed system services |
 | "Check this USB stick" on the good ISO | "No errors found" at the top of Welcome |
-| The same with one damaged byte | "This USB stick has errors", and it names the right file in its log |
+| Start search with fast typing and `Enter`, first search after the start | Opens the right app on both machines: Terminal, Text Editor |
+
+Done with the build before it. Its source differs only in the Start search and in one tick box in Welcome:
+
+| Check | Result |
+|---|---|
+| "Check this USB stick" with one damaged byte | "This USB stick has errors", and it names the right file in its log |
 | Files, Start, Task View, Settings, Quick Settings, dark mode, lock screen | Pass |
 | Sleep and wake on BIOS | First time: pass, with picture and network. See "Known limits" for the second time |
 
-The encrypted installation was done with an earlier build of 0.3.1. Its source differs only in Welcome and in the stick check:
+The encrypted installation was done with an even earlier build of 0.3.1. Its source differs only in Welcome, the stick check and the Start search:
 wrong and right disk password, wrong and right sign-in password, the desktop, the Mouse page in Settings and shutting down all passed.
 
 A build made by GitHub from the same source has another checksum, because the build date and the newest Ubuntu packages are part of it.
@@ -86,7 +94,7 @@ A build made by GitHub from the same source has another checksum, because the bu
 - **Sleep:** on a virtual BIOS machine the first sleep worked. The second one in a row woke up at once, and with the system running from a USB stick it then hung while the kernel restarted the USB controller. Without USB hardware it carried on normally. With UEFI the virtual firmware itself hung. Windi changes no wake-up settings, but only a real PC can show whether this happens there: save your work before you let it sleep the first times.
 - **Task View** still labels windows with KDE's names, like "KCalc" and "Home — Dolphin". Title bars and the taskbar use Windi's names.
 - **Task Manager** crashed once at start in the slow virtual machine, inside Qt. It did not happen again in 5 more starts there and 22 counted starts at full speed, so the cause is unknown.
-- **On very slow machines** the Overview page of Task Manager may never finish loading, and the shut-down question may not appear.
+- **On very slow machines** the Overview page of Task Manager may never finish loading, and the shut-down question may not appear. Letters typed before the Start menu has drawn itself for the first time are lost. Two helpers ran past their time limits in the virtual machines: the picture shown while the desktop loads (40 seconds) and the file search in Start (5 seconds). The desktop and the app search worked without them, and at full speed the file search started normally.
 - **Installing next to Windows** was not repeated for this version. Its code did not change.
 - **NVIDIA driver helper:** not tested, there was no such card.
 - **Office files** (`.docx`, `.odt`) open in Zip Files until LibreOffice is installed from Welcome.
