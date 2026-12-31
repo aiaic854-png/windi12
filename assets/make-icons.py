@@ -159,6 +159,7 @@ def apps():
         put(A, "get-" + n, tile(c1, c2, mark(g, 38)))
     alias(A, "windi-emoji", "preferences-desktop-emoticons", "org.kde.plasma.emojier")
     alias(A, "windi-lock", "dialog-password")
+    alias(A, "windi-settings", "kde-frameworks")        # windows of KDE's background service, like the Wi-Fi password
     alias(A, "windi-package", "package-x-generic", "applications-other-package")
     alias(A, "windi-app", "application-x-executable", "applications-other", "unknown-app")
 
