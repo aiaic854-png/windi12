@@ -52,16 +52,16 @@ Found in the new parts while they were made, and fixed before release: with the 
 
 ## Final ISO
 
-`windi-12-0.4.0-amd64.iso`, 1,309,532,160 bytes, built from commit `3ddb9dc`. Later commits only change documents and pictures.
+`windi-12-0.4.0-amd64.iso`, 1,309,532,160 bytes, built from commit `829ef62`. Later commits change documents, and one line: the empty photo card in Widgets has its background again. That line was checked in the container.
 
-SHA-256: `d85ea3ed8833f2f86614b3341329015a878e61a278bc076ebdfa7f4651d510f7`
+SHA-256: `cd1bd7a1b3943613d64822118e06942e9471b9e203d1ba5aba721e7b03dc5746`
 
 | Check | Result |
 |---|---|
-| Starts on UEFI with Secure Boot to the desktop | Pass, Secure Boot on, no failed system services. The picture shown while the desktop loads ran past its time limit, as in 0.3.1 |
-| Files, Snap Layouts and Task View on that machine | Pass |
-| Starts on BIOS to the desktop | Pass, with the build before it. Its source differs only in the colour of the snap preview and in hiding the disk gauge on the USB stick |
-| Snap Layouts with pictures of the windows, Widgets and Task View on BIOS | Pass, with the two builds before it |
+| Starts on UEFI with Secure Boot to the desktop | Pass, with the build before it (its source differs only in the clock and Widgets). Secure Boot on, no failed system services. The picture shown while the desktop loads ran past its time limit, as in 0.3.1 |
+| Files, Snap Layouts and Task View on that machine | Pass, with the build before it |
+| Starts on BIOS to the desktop, Widgets open | Pass, no failed system services, no crashes |
+| Snap Layouts with pictures of the windows, and Task View on BIOS | Pass, with earlier builds of the same day |
 
 A build made by GitHub from the same source has another checksum, because the build date and the newest Ubuntu packages are part of it.
 
