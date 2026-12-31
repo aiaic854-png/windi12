@@ -25,6 +25,8 @@ Item {
     ]
     property string mode: ""              // "", "keys", "button" or "drag"
     property var target: null             // the window that is looking for a place
+    property var screen: null             // where the map is, and where the window will go
+    readonly property bool upright: screen !== null && screen.geometry.height > screen.geometry.width
     property var hot: null                // {layout, zone} under the mouse or chosen with the keys
     property var group: null              // {output, desktop, layout, members: [{window, zone}]}: windows that were placed together
     property var places: []               // zones of the group that still have no window
@@ -34,9 +36,10 @@ Item {
     // ---- where things go -----------------------------------------------------
     function zoneOf(at) { return layouts[at.layout][at.zone] }
     function area(output, desktop) { return Workspace.clientArea(Workspace.MaximizeArea, output, desktop) }
+    // on a screen that stands upright the places lie on top of each other
+    function turned(zone, tall) { return tall ? [zone[1], zone[0], zone[3], zone[2]] : zone }
     function rectFor(zone, a) {
-        // a screen that stands upright gets its places on top of each other
-        const z = a.height > a.width ? [zone[1], zone[0], zone[3], zone[2]] : zone
+        const z = turned(zone, a.height > a.width)
         const left = Math.round(a.x + z[0] * a.width), top = Math.round(a.y + z[1] * a.height)
         return Qt.rect(left, top, Math.round(a.x + (z[0] + z[2]) * a.width) - left, Math.round(a.y + (z[1] + z[3]) * a.height) - top)
     }
@@ -45,7 +48,11 @@ Item {
 
     function put(w, rect) {
         const id = String(w.internalId)
-        if (!earlier[id]) earlier[id] = Object.assign({}, own[id] ?? { width: w.width, height: w.height })
+        if (!earlier[id]) {
+            // a program that started full size has no size of its own yet
+            const a = area(w.output, Workspace.currentDesktop), big = w.maximizeMode !== 0 || w.tile
+            earlier[id] = Object.assign({}, own[id] ?? (big ? { width: Math.round(a.width * .62), height: Math.round(a.height * .7) } : { width: w.width, height: w.height }))
+        }
         if (w.minimized) w.minimized = false
         w.setMaximize(false, false)
         if (w.tile) w.tile = null
@@ -53,11 +60,11 @@ Item {
         earlier[id].rect = rect
     }
     function choose(at) {
-        const w = target, a = area(w.output, Workspace.currentDesktop)
+        const w = target, on = screen, a = area(on, Workspace.currentDesktop)
         close()
         if (!snappable(w)) return
         put(w, rectFor(zoneOf(at), a))
-        group = { output: w.output, desktop: Workspace.currentDesktop, layout: at.layout, members: [{ window: w, zone: at.zone }] }
+        group = { output: on, desktop: Workspace.currentDesktop, layout: at.layout, members: [{ window: w, zone: at.zone }] }
         places = layouts[at.layout].map((z, i) => i).filter(i => i !== at.zone)
         Workspace.activeWindow = w
         offer.next()
@@ -67,14 +74,14 @@ Item {
     function open(how, w) {
         if (!snappable(w)) return
         offer.stop()
-        target = w; mode = how; hot = how === "keys" ? { layout: 0, zone: 0 } : null
+        target = w; screen = w.output; mode = how; hot = how === "keys" ? { layout: 0, zone: 0 } : null
     }
     function close() {
         if (mode === "") return
         mode = ""; hot = null; digits.layout = -1
         Workspace.hideOutline()
     }
-    onHotChanged: if (hot && target) Workspace.showOutline(rectFor(zoneOf(hot), area(target.output, Workspace.currentDesktop))); else Workspace.hideOutline()
+    onHotChanged: if (hot && target) Workspace.showOutline(rectFor(zoneOf(hot), area(screen, Workspace.currentDesktop))); else Workspace.hideOutline()
 
     ShortcutHandler {
         name: "Windi Snap Layouts"; text: i18n("Snap Layouts"); sequence: "Meta+Z"
@@ -128,7 +135,13 @@ Item {
         function onCursorPosChanged() {
             const p = Workspace.cursorPos
             if (!root.map) return
-            if (root.mode === "drag") { root.map.reach(p); root.hot = root.map.at(p) }
+            if (root.mode === "drag") {
+                // the window was carried to another screen: the map comes along
+                const there = Workspace.screenAt(p)
+                if (there && there !== root.screen) { root.hot = null; root.screen = there; root.map.place() }
+                root.map.reach(p);
+                root.hot = root.map.at(p)
+            }
             else if (root.mode === "button") { if (root.map.near(p)) leaving.stop(); else if (!leaving.running) leaving.start() }
         }
         function onWindowActivated(w) { if (root.mode === "keys" && w !== root.target) root.close(); if (offer.zone >= 0 && w && !root.member(w)) offer.stop() }
@@ -204,8 +217,8 @@ Item {
         visible: root.mode === "keys"
         flags: Qt.FramelessWindowHint | Qt.X11BypassWindowManagerHint | Qt.WindowDoesNotAcceptFocus     // the keys belong to the map
         color: "transparent"
-        x: root.target?.output?.geometry.x ?? 0; y: root.target?.output?.geometry.y ?? 0
-        width: root.target?.output?.geometry.width ?? 1; height: root.target?.output?.geometry.height ?? 1
+        x: root.screen?.geometry.x ?? 0; y: root.screen?.geometry.y ?? 0
+        width: root.screen?.geometry.width ?? 1; height: root.screen?.geometry.height ?? 1
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.close() }
     }
     // Both windows are made anew every time: a pop-up that is shown again loses its background.

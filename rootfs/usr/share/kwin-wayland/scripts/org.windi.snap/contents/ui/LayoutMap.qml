@@ -18,9 +18,9 @@ PlasmaCore.Dialog {
     property rect button                    // the Maximize button and the way from there to the map
 
     function place() {
-        const w = host.target, s = w.output.geometry
+        const w = host.target, s = host.screen.geometry
         const width = mainItem.width + margins.left + margins.right, height = mainItem.height + margins.top + margins.bottom
-        if (host.mode === "drag") { x = Math.round(s.x + (s.width - width) / 2); top = s.y; tall = height; return }
+        if (host.mode === "drag") { x = Math.round(s.x + (s.width - width) / 2); out = false; top = s.y; tall = height; drop(); return }
         // the middle button of three, 46 pixels wide each
         const middle = host.mode === "button" ? Workspace.cursorPos.x : w.x + w.width - 69
         x = Math.round(Math.max(s.x + 8, Math.min(s.x + s.width - width - 8, middle - width / 2)))
@@ -38,7 +38,7 @@ PlasmaCore.Dialog {
     onSlideChanged: drop()
     onTallChanged: drop()
     function reach(p) {
-        const s = host.target.output.geometry, far = Math.abs(p.x - s.x - s.width / 2) - width / 2
+        const s = host.screen.geometry, far = Math.abs(p.x - s.x - s.width / 2) - width / 2
         out = p.y < s.y + tall + (out ? 90 : 40) && far < (out ? 120 : 60)
     }
     function near(p) {
@@ -51,7 +51,7 @@ PlasmaCore.Dialog {
         for (let l = 0; l < cards.count; l++) {
             const card = cards.itemAt(l), q = card.mapFromItem(null, p.x - x, p.y - y)
             if (q.x < -5 || q.y < -5 || q.x > card.width + 5 || q.y > card.height + 5) continue
-            const zones = host.layouts[l]
+            const zones = host.layouts[l].map(z => host.turned(z, host.upright))
             for (let z = 0; z < zones.length; z++) {
                 const u = Math.max(0, Math.min(.999, q.x / card.width)), v = Math.max(0, Math.min(.999, q.y / card.height))
                 if (u >= zones[z][0] && u < zones[z][0] + zones[z][2] && v >= zones[z][1] && v < zones[z][1] + zones[z][3]) return { layout: l, zone: z }
@@ -95,7 +95,7 @@ PlasmaCore.Dialog {
                     id: card
                     required property int index
                     required property var modelData
-                    width: 112; height: 70
+                    width: map.host.upright ? 70 : 112; height: map.host.upright ? 112 : 70
                     readonly property bool named: map.host.mode === "keys" && map.chosenLayout === index
                     Accessible.role: Accessible.Grouping
                     Accessible.name: i18n("Layout %1", index + 1)
@@ -105,9 +105,10 @@ PlasmaCore.Dialog {
                             id: zone
                             required property int index
                             required property var modelData
+                            readonly property var part: map.host.turned(modelData, map.host.upright)
                             readonly property bool chosen: map.host.hot !== null && map.host.hot.layout === card.index && map.host.hot.zone === index
-                            x: modelData[0] * card.width + 1.5; y: modelData[1] * card.height + 1.5
-                            width: modelData[2] * card.width - 3; height: modelData[3] * card.height - 3
+                            x: part[0] * card.width + 1.5; y: part[1] * card.height + 1.5
+                            width: part[2] * card.width - 3; height: part[3] * card.height - 3
                             radius: 5
                             color: chosen ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, card.named ? 0.20 : 0.11)
                             border { width: 1; color: chosen ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.22) }
