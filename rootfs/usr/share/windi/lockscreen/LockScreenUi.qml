@@ -24,7 +24,7 @@ FocusScope {
     property bool early: false
     readonly property bool busy: early || (authenticator.busy ?? false)
 
-    function wake() { if (!awake) { awake = true; authenticator.startAuthenticating() } idle.restart() }
+    function wake() { if (!awake) { awake = true; authenticator.startAuthenticating(); listening.restart() } idle.restart() }
     function rest() { awake = false; early = false; message = ""; root.clearPassword() }
     function unlock() { if (noPassword) Qt.quit(); else if (again.running || listening.running) { early = true; idle.restart() } else { early = false; idle.restart(); authenticator.respond(password.text) } }
 
@@ -83,7 +83,15 @@ FocusScope {
     }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) { ui.rest(); event.accepted = true }
-        else { ui.wake(); event.accepted = false }
+        else {
+            const asleep = !ui.awake
+            ui.wake(); event.accepted = false
+            // people type their password at the sleeping screen: keep the first letter as well
+            if (asleep && !ui.noPassword) {
+                password.forceActiveFocus()
+                if (event.text.length === 1 && event.text > " " && event.text !== "\x7f") { password.insert(password.length, event.text); event.accepted = true }
+            }
+        }
     }
 
     // ---- clock
