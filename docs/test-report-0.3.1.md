@@ -30,9 +30,9 @@ The virtual machines had no hardware acceleration, so they ran 10 to 20 times sl
 | 12 | Spell Check, Printers and Firewall pages in Settings: no dictionary, a constant warning, a needless password | Missing packages and a strict rule | All three open cleanly; a typo is underlined |
 | 13 | Videos showed a black grid or nothing without a graphics driver | Mesa and mpv's best scaling, on a cold cache | 12 of 12 first plays fine; 2 of 4 failed before |
 | 14 | Boot menu at 640 × 480 on BIOS PCs, texts overlapping, "Safe graphics" stuck at that size | GRUB's "auto" | 1024 × 768, full desktop |
-| 15 | "Check this USB stick" never told the result | It waited for a service that never ends | See "Final ISO" |
+| 15 | "Check this USB stick" never told the result | It waited for a service that never ends. After that was fixed, the message opened behind Welcome | Welcome shows it at the top, for a good and for a damaged copy |
 | 16 | Lock screen lost letters after a wrong password, and the first letter when asleep | The box was switched off for 2.5 seconds | Unlocks at three typing speeds |
-| 17 | Sign-in screen said "Type your password" after a wrong one | SDDM reports one failure twice | See "Final ISO" |
+| 17 | Sign-in screen said "Type your password" after a wrong one | SDDM reports one failure twice | Says "The password is incorrect. Try again." |
 | 18 | Ubuntu's empty Firefox package could be offered as an update | No rule against it | Not offered any more |
 | 19 | With the taskbar on the left, Start opened in the middle | Fixed position | Opens at the left |
 
@@ -60,13 +60,31 @@ Small improvements: window titles and icons use Windi's app names ("Home — Fil
 
 ## Final ISO
 
-Checks on the finished file are still running. Open: encrypted install and first start, the message of
-"Check this USB stick", the sign-in message after a wrong password, sleep with another graphics card.
+`windi-12-0.3.1-amd64.iso`, 1,308,311,552 bytes, built from commit `23a73be`. Later commits only change documents and pictures.
+
+SHA-256: `458c7cdab104e164edfe6b516718882cc1f19f538e785bae25814587c2709b70`
+
+| Check | Result |
+|---|---|
+| Checksum of the ISO, and of all 627 files in it | Pass |
+| Every Windi file in the ISO is the same as in the source | Pass. `kdeglobals` differs on purpose: the build adds to it |
+| Starts on BIOS to the desktop | Pass, no failed services |
+| Starts on UEFI with Secure Boot to the desktop | Pass, Secure Boot on, no failed services |
+| "Check this USB stick" on the good ISO | "No errors found" at the top of Welcome |
+| The same with one damaged byte | "This USB stick has errors", and it names the right file in its log |
+| Files, Start, Task View, Settings, Quick Settings, dark mode, lock screen | Pass |
+| Sleep and wake on BIOS | First time: pass, with picture and network. See "Known limits" for the second time |
+
+The encrypted installation was done with an earlier build of 0.3.1. Its source differs only in Welcome and in the stick check:
+wrong and right disk password, wrong and right sign-in password, the desktop, the Mouse page in Settings and shutting down all passed.
+
+A build made by GitHub from the same source has another checksum, because the build date and the newest Ubuntu packages are part of it.
 
 ## Known limits
 
 - **No real hardware.** Wi-Fi, sound, sleep, touchpad, brightness, battery, Bluetooth and printing depend on the PC. Try the USB stick first.
-- **Sleep:** the system and its network woke up on a BIOS machine. With UEFI the virtual firmware itself hung, so that is unproven.
+- **Sleep:** on a virtual BIOS machine the first sleep worked. The second one in a row woke up at once, and with the system running from a USB stick it then hung while the kernel restarted the USB controller. Without USB hardware it carried on normally. With UEFI the virtual firmware itself hung. Windi changes no wake-up settings, but only a real PC can show whether this happens there: save your work before you let it sleep the first times.
+- **Task View** still labels windows with KDE's names, like "KCalc" and "Home — Dolphin". Title bars and the taskbar use Windi's names.
 - **Task Manager** crashed once at start in the slow virtual machine, inside Qt. It did not happen again in 5 more starts there and 22 counted starts at full speed, so the cause is unknown.
 - **On very slow machines** the Overview page of Task Manager may never finish loading, and the shut-down question may not appear.
 - **Installing next to Windows** was not repeated for this version. Its code did not change.
