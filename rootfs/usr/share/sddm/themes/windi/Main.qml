@@ -12,11 +12,12 @@ Rectangle {
     readonly property string currentName: users.currentItem ? users.currentItem.name : userModel.lastUser
     property string message: ""
     property bool busy: false
+    property bool typed: false             // was there a password in the last try?
     readonly property real unit: Math.max(0.72, Math.min(1.25, height / 1080))    // fits small laptops and big screens
 
     function signIn() {
         if (busy) return
-        message = ""; busy = true
+        message = ""; busy = true; typed = password.text.length > 0
         sddm.login(currentUser, password.text, sessionIndex)
     }
 
@@ -24,7 +25,8 @@ Rectangle {
         target: sddm
         function onLoginFailed() {
             root.busy = false
-            root.message = password.text.length > 0 ? qsTr("The password is incorrect. Try again.") : qsTr("Type your password.")
+            // SDDM can say this twice for one try, and by then the box is empty
+            root.message = root.typed ? qsTr("The password is incorrect. Try again.") : qsTr("Type your password.")
             password.text = ""; password.forceActiveFocus(); shake.start()
         }
         function onLoginSucceeded() { root.busy = true }

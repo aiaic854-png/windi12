@@ -1,0 +1,3 @@
+# Files opens in your home folder, not with every tab of last time
+[General]
+RememberOpenedTabs=false

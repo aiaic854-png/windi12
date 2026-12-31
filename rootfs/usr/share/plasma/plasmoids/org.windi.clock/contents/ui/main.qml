@@ -8,9 +8,9 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.clock as PlasmaClock
 import org.kde.plasma.components as PC3
-import org.kde.plasma.plasma5support as P5Support
 import org.kde.notificationmanager as NotificationManager
 import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCMUtils
 
 PlasmoidItem {
     id: root
@@ -38,7 +38,6 @@ PlasmoidItem {
         if (open) history.collapseAllGroups()
         else { for (let i = 0; i < history.count; i++) history.setData(history.index(i, 0), true, NotificationManager.Notifications.ReadRole); history.lastRead = new Date() }
     }
-    P5Support.DataSource { id: shell; engine: "executable"; onNewData: source => disconnectSource(source); function run(cmd) { root.expanded = false; connectSource(cmd) } }
 
     Plasmoid.icon: "preferences-system-time"
     toolTipMainText: now.toLocaleDateString(Qt.locale(), Locale.LongFormat)
@@ -98,7 +97,7 @@ PlasmoidItem {
             Layout.leftMargin: 10; Layout.rightMargin: 6; Layout.topMargin: 6
             PC3.Label { text: i18n("Notifications"); font { pixelSize: 15; weight: Font.DemiBold } Layout.fillWidth: true }
             PC3.ToolButton { visible: history.count > 0; text: i18n("Clear all"); onClicked: history.clear(NotificationManager.Notifications.ClearExpired) }
-            PC3.ToolButton { icon.name: "configure-symbolic"; Accessible.name: i18n("Notification settings"); onClicked: shell.run("systemsettings kcm_notifications") }
+            PC3.ToolButton { icon.name: "configure-symbolic"; Accessible.name: i18n("Notification settings"); onClicked: { root.expanded = false; KCMUtils.KCMLauncher.openSystemSettings("kcm_notifications") } }
         }
         PC3.Label {
             visible: history.count === 0

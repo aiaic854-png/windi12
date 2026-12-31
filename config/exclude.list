@@ -114,8 +114,10 @@
 /usr/lib/modules/*/kernel/samples/*
 /usr/lib/modules/*/kernel/ubuntu/igh-ecat/*
 
-# --- tools for finding bugs in programs
-/usr/bin/gdb*
+# --- tools for finding bugs in programs (not gdbus: the App Store is told about updates with it)
+/usr/bin/gdb
+/usr/bin/gdb-*
+/usr/bin/gdbtui
 /usr/share/gdb/*
 
 # --- the editor is KWrite; these extras belong to the programmers' version of it

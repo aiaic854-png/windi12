@@ -20,7 +20,7 @@ Presentation {
         }
     }
     Page { heading: qsTr("Installing Windi 12"); body: qsTr("You can keep using the computer while files are copied.") }
-    Page { heading: qsTr("Your computer, your rules"); body: qsTr("No ads in the Start menu, no account needed, and nothing is sent about how you use it.") }
+    Page { heading: qsTr("Your computer, your rules"); body: qsTr("No ads in the Start menu, no account needed, and nobody watches how you use it.") }
     Page { heading: qsTr("Run Windows programs"); body: qsTr("Double-click an .exe and Windi offers to set up everything it needs.") }
     Page { heading: qsTr("Quick Settings"); body: qsTr("Win+A opens Wi-Fi, sound, dark mode and night light in one place.") }
     Page { heading: qsTr("Apps and updates in one place"); body: qsTr("The app store updates the system and your apps together. Security fixes install by themselves.") }

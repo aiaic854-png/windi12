@@ -4,6 +4,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.kcmutils as KCMUtils
 
 QQC2.ApplicationWindow {
     id: win
@@ -32,6 +33,9 @@ QQC2.ApplicationWindow {
             if (source.startsWith("/usr/lib/windi/taskbar get")) win.taskbar = data.stdout.trim() || "center"
             else if (source.startsWith("/usr/lib/windi/wallpaper get")) win.wallpaper = data.stdout.trim()
             else if (source.startsWith("/usr/lib/windi/nvidia check")) win.nvidia = data.stdout.trim() === "yes"
+            else if (source.startsWith("/usr/lib/windi/accent get")) win.accent = data.stdout.trim()
+            else if (source === "/usr/lib/windi/stick-check") win.stick = data["exit code"] === 0 ? "good" : "bad"
+            else if (source.startsWith("test -e")) win.everyTime = data["exit code"] === 0
             else if (source.startsWith("kreadconfig6")) win.auto = data.stdout.trim() === "true"
             else if (source.startsWith("/usr/lib/windi/get-app list")) for (const line of data.stdout.split("\n")) { const w = line.split(" "); if (w[0] === "done") win.setApp(w[1], "done"); else if (w[0] === "busy") win.start(w[1]) }
             else if (source.startsWith("/usr/lib/windi/get-app install ")) win.finished(source.split(" ")[2], data["exit code"])
@@ -39,6 +43,10 @@ QQC2.ApplicationWindow {
         }
         function run(cmd) { connectSource(cmd) }
     }
+    // Programs opened from here get a place of their own. As a part of this window they would be
+    // killed together with it, even in the middle of installing something.
+    function open(cmd) { shell.run("systemd-run --user --quiet --collect --slice=app.slice " + cmd) }
+    function settings(page) { KCMUtils.KCMLauncher.openSystemSettings(page) }
     property string taskbar: "center"
     property string wallpaper: "WindiSilk"
     property string accent: ""
@@ -46,9 +54,15 @@ QQC2.ApplicationWindow {
     property var apps: ({})                // app ID: "busy", "done" or "failed"
     property string trouble: ""
     property bool nvidia: false
+    property bool everyTime: false         // show this window at every sign-in
+    readonly property string everyTimeFile: '"${XDG_CONFIG_HOME:-$HOME/.config}/windi-welcome-always"'   // the same place as in /usr/bin/windi-welcome
+    // "Check this USB stick" in the boot menu: "busy", "good" or "bad"
+    property string stick: Qt.application.arguments.indexOf("--check") >= 0 ? "busy" : ""
     Component.onCompleted: {
         shell.run("/usr/lib/windi/taskbar get"); shell.run("/usr/lib/windi/wallpaper get"); shell.run("/usr/lib/windi/get-app list")
         shell.run("kreadconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel"); shell.run("/usr/lib/windi/nvidia check")
+        shell.run("/usr/lib/windi/accent get"); shell.run("test -e " + everyTimeFile)
+        if (stick) shell.run("/usr/lib/windi/stick-check")
     }
     function look(kind) {
         auto = kind === "auto"
@@ -69,8 +83,9 @@ QQC2.ApplicationWindow {
         property string heading
         property string text
         property string command
+        property string page               // a page of Settings
         signal clicked()
-        onClicked: if (command) shell.run(command)
+        onClicked: if (page) win.settings(page); else if (command) win.open(command)
         Layout.fillWidth: true; Layout.fillHeight: true
         Layout.preferredWidth: 1; Layout.minimumHeight: 92; Layout.maximumHeight: 104
         radius: 12
@@ -190,11 +205,19 @@ QQC2.ApplicationWindow {
         // 1: hello
         ColumnLayout {
             spacing: 14
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: win.stick !== ""
+                type: win.stick === "good" ? Kirigami.MessageType.Positive : win.stick === "bad" ? Kirigami.MessageType.Error : Kirigami.MessageType.Information
+                text: win.stick === "good" ? qsTr("No errors found. This USB stick is safe to install from.")
+                    : win.stick === "bad" ? qsTr("This USB stick has errors. Write it again, or use another one, before you install.")
+                    : qsTr("Checking this USB stick for errors. The result will show here.")
+            }
             Card {
                 visible: win.live
                 icon: "windi-install"; heading: qsTr("Install Windi")
                 text: qsTr("Put Windi on this computer, next to Windows or instead of it. The installer asks before it changes anything. Back up your files first.")
-                onClicked: { shell.run("windi-install"); win.showMinimized() }
+                onClicked: { win.open("windi-install"); win.showMinimized() }
             }
             Card { icon: "preferences-desktop-theme-global"; heading: qsTr("Choose your look"); text: qsTr("Light or dark, your colour, your wallpaper, taskbar icons in the middle or on the left."); onClicked: win.page = 1 }
             Card { icon: "plasmadiscover"; heading: qsTr("Add your apps"); text: qsTr("Chrome, Spotify, Discord, Steam and more, with one click each."); onClicked: win.page = 2 }
@@ -245,7 +268,7 @@ QQC2.ApplicationWindow {
                         scale: dotArea.containsMouse ? 1.12 : 1
                         Behavior on scale { NumberAnimation { duration: 100 } }
                         activeFocusOnTab: true
-                        function pick() { win.accent = modelData; shell.run("plasma-apply-colorscheme --accent-color '" + modelData + "'") }
+                        function pick() { win.accent = modelData; shell.run("/usr/lib/windi/accent " + (index === 0 ? "default" : "'" + modelData + "'")) }
                         Accessible.role: Accessible.RadioButton
                         Accessible.checked: chosen
                         Accessible.name: [qsTr("Windi blue"), qsTr("Sky"), qsTr("Teal"), qsTr("Green"), qsTr("Amber"), qsTr("Red"), qsTr("Pink"), qsTr("Violet")][index]
@@ -319,7 +342,7 @@ QQC2.ApplicationWindow {
                 QQC2.Label { visible: win.trouble.length === 0 && Object.values(win.apps).indexOf("busy") >= 0; text: qsTr("You can close this window. Your apps will show up in the Start menu."); opacity: 0.72; font.pixelSize: 12 }
                 QQC2.Label { text: win.trouble; visible: text.length > 0; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: 12 }
                 Item { visible: win.trouble.length === 0; Layout.fillWidth: true }
-                QQC2.Button { text: qsTr("Open the App Store"); icon.name: "plasmadiscover"; onClicked: shell.run("plasma-discover") }
+                QQC2.Button { text: qsTr("Open the App Store"); icon.name: "plasmadiscover"; onClicked: win.open("plasma-discover") }
             }
             Item { Layout.fillHeight: true }
         }
@@ -327,13 +350,13 @@ QQC2.ApplicationWindow {
         // 4: set up
         GridLayout {
             columns: 2; columnSpacing: 14; rowSpacing: 14
-            Card { icon: "preferences-system-users"; heading: qsTr("Your account"); text: qsTr("Pick a profile picture, change your password, add people."); command: "systemsettings kcm_users" }
+            Card { icon: "preferences-system-users"; heading: qsTr("Your account"); text: qsTr("Pick a profile picture, change your password, add people."); page: "kcm_users" }
             Card { icon: "windi-exe"; heading: qsTr("Windows programs"); text: qsTr("Set up support for .exe and .msi files. Many programs work, some don't."); command: "windi-run-exe" }
             Card { icon: "windi-phone"; heading: qsTr("Link your phone"); text: qsTr("Notifications, files and clipboard between your phone and this PC."); command: "kdeconnect-app" }
-            Card { icon: "preferences-system-bluetooth"; heading: qsTr("Bluetooth"); text: qsTr("Headphones, mice, keyboards and game controllers."); command: "systemsettings kcm_bluetooth" }
+            Card { icon: "preferences-system-bluetooth"; heading: qsTr("Bluetooth"); text: qsTr("Headphones, mice, keyboards and game controllers."); page: "kcm_bluetooth" }
             Card { visible: win.nvidia; icon: "preferences-desktop-display"; heading: qsTr("NVIDIA graphics"); text: qsTr("This PC has an NVIDIA card. Its own driver makes games much faster."); command: "/usr/lib/windi/nvidia setup" }
-            Card { icon: "printer"; heading: qsTr("Printers"); text: qsTr("Printers on your network are found by themselves. Add others here."); command: "systemsettings kcm_printer_manager" }
-            Card { icon: "preferences-system"; heading: qsTr("Settings"); text: qsTr("Screen, sound, Wi-Fi, taskbar, users and everything else."); command: "systemsettings" }
+            Card { icon: "printer"; heading: qsTr("Printers"); text: qsTr("Printers on your network are found by themselves. Add others here."); page: "kcm_printer_manager" }
+            Card { icon: "preferences-system"; heading: qsTr("Settings"); text: qsTr("Screen, sound, Wi-Fi, taskbar, users and everything else."); page: "kcm_landingpage" }
             Item { Layout.fillHeight: true; Layout.columnSpan: 2 }
         }
 
@@ -373,7 +396,8 @@ QQC2.ApplicationWindow {
         QQC2.CheckBox {
             visible: !win.live && win.page === win.pages.length - 1
             text: qsTr("Show this window at sign-in")
-            onToggled: shell.run(checked ? "rm -f ~/.config/windi-welcome-done" : "touch ~/.config/windi-welcome-done")
+            checked: win.everyTime
+            onToggled: { win.everyTime = checked; shell.run((checked ? "touch " : "rm -f ") + win.everyTimeFile) }
         }
         Repeater {
             model: win.pages.length

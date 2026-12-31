@@ -8,7 +8,7 @@ if ! command -v wine >/dev/null; then
     exit 0
   fi
   kdialog --title "$title" --icon windi-logo --yes-label "Set up" --no-label "Not now" --yesno \
-"This is a Windows program. To run it, Windi needs a free compatibility layer called Wine.
+"$([ $# -gt 0 ] && echo "This is a Windows program. To run it," || echo "To run Windows programs,") Windi needs a free compatibility layer called Wine.
 
 It is about 470 MB to download and needs 2.4 GB of disk space. You only do this once.
 

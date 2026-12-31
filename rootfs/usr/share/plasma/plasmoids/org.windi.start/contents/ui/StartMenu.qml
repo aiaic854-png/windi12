@@ -4,12 +4,14 @@
 */
 import QtQuick
 import QtQuick.Layouts
+import QtCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC3
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.kirigami as Kirigami
 import org.kde.coreaddons as KCoreAddons
+import org.kde.kcmutils as KCMUtils
 
 PlasmaCore.Dialog {
     id: win
@@ -41,13 +43,15 @@ PlasmaCore.Dialog {
         const screen = applet.screenGeometry
         const free = applet.availableScreenRect          // relative to the screen
         const gap = 12
-        x = Math.round(screen.x + free.x + (free.width - width) / 2)
+        // in the middle, or at the edge when the taskbar icons are on the left
+        const left = Plasmoid.formFactor !== PlasmaCore.Types.Vertical && applet.mapToItem(null, 0, 0).x < 80
+        x = Math.round(screen.x + free.x + (left ? gap : (free.width - width) / 2))
         if (Plasmoid.location === PlasmaCore.Types.TopEdge)
             y = screen.y + free.y + gap
         else
             y = screen.y + free.y + free.height - height - gap
     }
-    onVisibleChanged: if (!visible) closedAt = Date.now()
+    onVisibleChanged: if (!visible) { closedAt = Date.now(); view.forgetEnter() }
     onActiveChanged: if (active && !view.searching) view.focusSearch()   // on a slow PC the focus comes late
     onWidthChanged: if (visible) place()
     onHeightChanged: if (visible) place()
@@ -57,7 +61,7 @@ PlasmaCore.Dialog {
         readonly property int menuWidth: 640
         readonly property int menuHeight: Math.min(720, win.applet ? win.applet.availableScreenRect.height - 40 : 720)
         property bool allApps: false
-        readonly property bool searching: search.text.length > 0
+        readonly property bool searching: search.text.trim().length > 0
 
         Layout.minimumWidth: menuWidth;  Layout.maximumWidth: menuWidth
         Layout.minimumHeight: menuHeight; Layout.maximumHeight: menuHeight
@@ -66,7 +70,8 @@ PlasmaCore.Dialog {
 
         function reset(text) { allApps = false; search.text = text; pinned.positionViewAtBeginning() }
         function focusSearch() { search.forceActiveFocus() }
-        function searchWeb() { shell.run("xdg-open 'https://duckduckgo.com/?q=" + encodeURIComponent(search.text).replace(/'/g, "%27") + "'"); win.close() }
+        function forgetEnter() { search.waiting = false }     // nothing may open after the menu was closed
+        function searchWeb() { Qt.openUrlExternally("https://duckduckgo.com/?q=" + encodeURIComponent(search.text)); win.close() }
         function launch(model, row, action, arg) {
             if (model.trigger(row, action === undefined ? "" : action, arg === undefined ? null : arg)) win.close()
         }
@@ -119,14 +124,46 @@ PlasmaCore.Dialog {
                 focus: true
                 Accessible.role: Accessible.EditableText
                 Accessible.name: hint.text
-                onTextChanged: { runnerModel.query = text; results.currentIndex = 0 }
+                // The list keeps showing the results of the previous letters for a moment (up to 250 ms
+                // after the next search has begun). So keep track here: Enter must never open something
+                // that belongs to older text, and must never be forgotten either.
+                property bool started: false        // Plasma searches for the text that is in the box now
+                property bool fresh: false          // ... for so long that the older results are gone
+                property bool finished: false       // ... and has found everything
+                property bool waiting: false        // Enter was pressed before the results were in
+                // How often to look again before Enter searches the web instead. Not a time limit: the first
+                // search loads a lot, and on a slow computer the menu itself stands still for seconds then.
+                property int patience: 0
+                onTextChanged: {
+                    waiting = false; patience = 100; results.currentIndex = 0
+                    // Without the spaces around it: for "text " after "text" Plasma does not search again,
+                    // and from then on it would never tell when a search has finished.
+                    const words = text.trim()
+                    if (words === runnerModel.query) return
+                    started = fresh = finished = false; freshen.stop()
+                    runnerModel.query = words
+                }
+                Connections {
+                    target: runnerModel
+                    function onQueryingChanged() { if (runnerModel.querying && !search.started) { search.started = true; freshen.restart() } }
+                    // the older search can still end between the last letter and the start of the next search
+                    function onQueryFinished() { if (search.started) { search.finished = true; if (search.waiting) search.go() } }
+                }
+                Timer { id: freshen; interval: 450; onTriggered: search.fresh = true }
+                Timer { running: search.waiting; interval: 100; repeat: true; onTriggered: { search.patience -= 1; search.go() } }
                 Keys.onDownPressed: event => {
                     if (view.searching) results.incrementCurrentIndex()
                     else if (view.allApps) { list.forceActiveFocus(); list.currentIndex = 0 }
                     else { pinned.forceActiveFocus(); pinned.currentIndex = 0 }
                 }
                 Keys.onUpPressed: if (view.searching) results.decrementCurrentIndex()
-                function go() { if (!view.searching) return; if (results.count > 0) view.launch(results.model, results.currentIndex); else if (!runnerModel.querying) view.searchWeb() }
+                function go() {
+                    if (!view.searching) { waiting = false; return }
+                    const chosen = results.count > 0 && (results.currentIndex > 0 || finished || fresh)
+                    waiting = !chosen && !finished && patience > 0
+                    if (chosen) view.launch(results.model, Math.max(0, results.currentIndex))
+                    else if (!waiting) view.searchWeb()
+                }
                 Keys.onReturnPressed: go()
                 Keys.onEnterPressed: go()
                 Text {
@@ -166,6 +203,7 @@ PlasmaCore.Dialog {
                 currentIndex: -1
                 keyNavigationEnabled: true
                 onActiveFocusChanged: if (!activeFocus) currentIndex = -1
+                Keys.onUpPressed: event => { if (currentIndex < 6) view.focusSearch(); else event.accepted = false }
                 Keys.onReturnPressed: view.launch(pinnedModel, currentIndex)
                 Keys.onEnterPressed: view.launch(pinnedModel, currentIndex)
                 delegate: AppTile {
@@ -230,6 +268,7 @@ PlasmaCore.Dialog {
                         text: section; leftPadding: 12; height: 34
                         verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold; opacity: 0.8
                     }
+                    Keys.onUpPressed: event => { if (currentIndex < 1) view.focusSearch(); else event.accepted = false }
                     Keys.onReturnPressed: view.launch(model, currentIndex)
                     Keys.onEnterPressed: view.launch(model, currentIndex)
                     delegate: ResultRow {
@@ -289,17 +328,17 @@ PlasmaCore.Dialog {
                 text: user.fullName || user.loginName
                 iconSource: user.faceIconUrl.toString() || "user-identity"
                 round: true
-                onClicked: { shell.run("systemsettings kcm_users"); win.close() }
+                onClicked: { KCMUtils.KCMLauncher.openSystemSettings("kcm_users"); win.close() }
             }
             Row {   // the folders people open most
                 anchors { right: powerButton.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
                 Repeater {
-                    model: [["folder-documents-symbolic", i18n("Documents"), "DOCUMENTS"], ["folder-download-symbolic", i18n("Downloads"), "DOWNLOAD"],
-                            ["folder-pictures-symbolic", i18n("Pictures"), "PICTURES"], ["configure-symbolic", i18n("Settings"), ""]]
+                    model: [["folder-documents-symbolic", i18n("Documents"), StandardPaths.DocumentsLocation], ["folder-download-symbolic", i18n("Downloads"), StandardPaths.DownloadLocation],
+                            ["folder-pictures-symbolic", i18n("Pictures"), StandardPaths.PicturesLocation], ["configure-symbolic", i18n("Settings"), -1]]
                     FooterButton {
                         required property var modelData
                         iconSource: modelData[0]; tip: modelData[1]
-                        onClicked: { shell.run(modelData[2] ? "sh -c 'xdg-open \"$(xdg-user-dir " + modelData[2] + ")\"'" : "systemsettings"); win.close() }
+                        onClicked: { if (modelData[2] < 0) KCMUtils.KCMLauncher.openSystemSettings("kcm_landingpage"); else Qt.openUrlExternally(StandardPaths.writableLocation(modelData[2])); win.close() }
                     }
                 }
             }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN" "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<!-- Plain words in the password window, instead of "Authentication is needed to run /usr/lib/... as the super user" -->
+<policyconfig>
+  <vendor>Windi</vendor>
+  <vendor_url>https://github.com/aiaic854-png/windi12</vendor_url>
+  <action id="org.windi.install-wine">
+    <description>Set up Windows programs</description>
+    <description xml:lang="es">Configurar programas de Windows</description>
+    <message>Type your password to set up Windows programs</message>
+    <message xml:lang="es">Escribe tu contraseña para configurar los programas de Windows</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/windi/install-wine</annotate>
+  </action>
+  <action id="org.windi.nvidia">
+    <description>Install NVIDIA's driver</description>
+    <description xml:lang="es">Instalar el controlador de NVIDIA</description>
+    <message>Type your password to install NVIDIA's driver</message>
+    <message xml:lang="es">Escribe tu contraseña para instalar el controlador de NVIDIA</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/windi/nvidia</annotate>
+  </action>
+</policyconfig>

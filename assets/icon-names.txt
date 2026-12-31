@@ -179,9 +179,9 @@ speaker-hifi              speaker audio-speakers audio-card
 sun                       brightness-high video-display-brightness display-brightness weather-clear brightness-low
 sun-dim                   brightness-medium low-brightness
 moon-stars                redshift-status-on redshift-status-day
-wifi-high                 network-wireless network-wireless-signal-excellent network-wireless-connected-100 network-wireless-on network-wireless-100 network-wireless-connected-75 network-wireless-75 network-wireless-signal-good network-wireless-connected
-wifi-medium               network-wireless-connected-50 network-wireless-50 network-wireless-signal-ok
-wifi-low                  network-wireless-connected-25 network-wireless-25 network-wireless-signal-weak
+wifi-high                 network-wireless network-wireless-signal-excellent network-wireless-connected-100 network-wireless-on network-wireless-100 network-wireless-connected-75 network-wireless-75 network-wireless-signal-good network-wireless-connected network-wireless-80 network-wireless-connected-80
+wifi-medium               network-wireless-connected-50 network-wireless-50 network-wireless-signal-ok network-wireless-40 network-wireless-connected-40 network-wireless-60 network-wireless-connected-60
+wifi-low                  network-wireless-connected-25 network-wireless-25 network-wireless-signal-weak network-wireless-20 network-wireless-connected-20
 wifi-none                 network-wireless-connected-00 network-wireless-0 network-wireless-signal-none network-wireless-acquiring
 wifi-slash                network-wireless-disconnected network-wireless-off network-wireless-offline
 wifi-x                    network-wireless-available

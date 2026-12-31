@@ -1,0 +1,9 @@
+#!/bin/bash
+# "Check this USB stick for errors" (boot menu): waits for the answer. Exit code 0 means no errors.
+# The service stays "active" after it has finished, so wait for the answer itself.
+result=/run/casper-md5check.json
+until grep -q '"result"' "$result" 2>/dev/null; do
+  systemctl is-failed -q casper-md5check && exit 1
+  sleep 2
+done
+grep -q '"result": *"pass"' "$result"

@@ -158,11 +158,19 @@ def apps():
                          ("obs", "#6b7795", "#1b2133", "broadcast-fill"), ("code", "#52b6ff", "#0a63b8", "code-bold")):
         put(A, "get-" + n, tile(c1, c2, mark(g, 38)))
     alias(A, "windi-emoji", "preferences-desktop-emoticons", "org.kde.plasma.emojier")
+    alias(A, "windi-lock", "dialog-password")
+    alias(A, "windi-settings", "kde-frameworks")        # windows of KDE's background service, like the Wi-Fi password
     alias(A, "windi-package", "package-x-generic", "applications-other-package")
     alias(A, "windi-app", "application-x-executable", "applications-other", "unknown-app")
 
 # -------------------------------------------------------------------------- folders
 GOLD = dict(back=("#f2a92b", "#dd8a12"), front=("#ffdc78", "#ffb735"), line="#fff3c9", ink="#a5640a")
+# the colours Files offers for a folder; "yellow" is the normal one
+COLOURS = {   # back, front, ink
+    "red": ("#e5484d", "#b4232f", "#ff9a94", "#f0525a", "#7d1420"), "orange": ("#f07a24", "#cc5508", "#ffb87f", "#fb8536", "#7e3503"), "green": ("#3aa65a", "#1f7f41", "#8fe3a2", "#43bf6a", "#0f5227"),
+    "cyan": ("#1fa3b8", "#0c7d92", "#83e4ee", "#2dbfd3", "#075463"), "blue": ("#3b7ef0", "#1f55cc", "#8fc4ff", "#4688f7", "#15357f"), "violet": ("#8a55e8", "#6431c2", "#c6a6ff", "#9465f2", "#40197f"),
+    "magenta": ("#d6489a", "#ab2a78", "#ffa3d4", "#e75aae", "#6d1149"), "brown": ("#a2714a", "#7b5030", "#dcb590", "#b98660", "#4d2e18"), "grey": ("#8a94a8", "#667085", "#cfd6e2", "#a3adc0", "#3b4458"),
+    "black": ("#3d4557", "#232938", "#7b8598", "#4c566c", "#0f1320")}
 BLUE = dict(back=("#ffc845", "#f0a01c"), front=("#58b0ff", "#3a5cf2"), line="#cfe6ff", ink="#17308f")
 def folder(g=None, c=GOLD, extra="", paper=True, size=22):
     back = "M9 12.500h13.800c1.500 0 2.900.700 3.800 1.900l2.300 3.100H55a5 5 0 0 1 5 5V46a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V17.500a5 5 0 0 1 5-5z"
@@ -192,6 +200,7 @@ def places():
     alias(P, "folder-recent", "document-open-recent-folder"); alias(P, "folder-network", "network-workgroup", "folder-html")
     alias(P, "folder-development", "folder-script", "folder-git", "folder-projects")
     alias(P, "user-desktop", "folder-desktop")
+    for n, (b1, b2, f1, f2, ink) in COLOURS.items(): put(P, "folder-" + n, folder(None, dict(back=(b1, b2), front=(f1, f2), line="#ffffff", ink=ink)))
     put("apps", "windi-files", folder(None, BLUE, extra=f'<path d="{rrect(22, 41, 20, 4, 2)}" fill="#ffffff" fill-opacity=".9"/>'))
     alias("apps", "windi-files", "system-file-manager", "org.kde.dolphin", "dolphin")
     # Recycle Bin
@@ -351,6 +360,31 @@ for f in list((theme / "symbolic").iterdir()):
             for o in (theme / "symbolic").iterdir():
                 if o.is_symlink() and str(o.readlink()) == f.name: o.unlink(); o.symlink_to(twin.name)
         else: f.unlink()
+
+# When a theme lacks "edit-none", KDE tries "edit" in the same theme before it looks at the
+# next one, so instead of Breeze's picture for "nothing here" people would see a pencil. Point
+# every name that would go wrong like this at Breeze's own picture. A colourful name may fall
+# back on another colourful one ("folder-android" on "folder"): that is less wrong than a
+# picture in a different style.
+breeze = share / "icons" / "breeze"
+def borrow():
+    ours = {f.stem for f in theme.rglob("*.svg")}; line = {f.stem for f in (theme / "symbolic").iterdir()}
+    theirs = {}
+    for size in ("32", "24", "16", "22"):      # the last one found wins: 22 pixels is what our line icons are made for
+        theirs |= {f.stem: f for f in breeze.glob(f"*/{size}/*.svg") if f.exists()}
+    n = 0
+    for name, f in sorted(theirs.items()):
+        if name in ours: continue
+        short = name
+        while "-" in short:
+            short = short.rsplit("-", 1)[0].removesuffix("-x")
+            if short in ours:
+                if short in line or "-symbolic" in name:
+                    (theme / "symbolic" / f"{name}.svg").symlink_to("../../breeze/" + str(f.relative_to(breeze))); n += 1
+                break
+    return n
+borrowed = borrow() if breeze.exists() else 0
+
 sections = [(s, c) for s, c in (("apps", "Applications"), ("places", "Places"), ("devices", "Devices"), ("preferences", "Categories"), ("mimetypes", "MimeTypes"))]
 idx = ["[Icon Theme]", "Name=Windi", "Comment=The icons of Windi", "Inherits=breeze,hicolor", "Example=folder", "FollowsColorScheme=true",
        "DesktopDefault=48", "DesktopSizes=16,22,32,48,64,128,256", "ToolbarDefault=22", "ToolbarSizes=16,22,32,48", "MainToolbarDefault=22", "MainToolbarSizes=16,22,32,48", "SmallDefault=16", "SmallSizes=16,22,32,48", "PanelDefault=48", "PanelSizes=16,22,32,48,64,128,256", "DialogDefault=32", "DialogSizes=16,22,32,48,64,128,256",
@@ -361,4 +395,5 @@ idx += ["", "[symbolic]", "Context=Actions", "Size=22", "MinSize=8", "MaxSize=10
 (theme / "index.theme").write_text("\n".join(idx) + "\n")
 dangling = [str(f) for f in theme.rglob("*.svg") if not f.exists()]
 if dangling: sys.exit("icons pointing nowhere: " + ", ".join(dangling))
+if borrowed: print(f"    {borrowed} names point at Breeze's own picture")
 print(f"    {sum(1 for f in theme.rglob('*.svg') if not f.is_symlink())} drawings, {sum(1 for f in theme.rglob('*.svg'))} names")
