@@ -116,7 +116,7 @@ Rectangle {
             visible: field.found.length === 0
             Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.9; lineHeight: 1.15
             text: field.state_ === "busy" ? i18n("Looking…") : field.state_ === "none" ? i18n("No city with that name. Try another spelling.") : field.state_ === "offline" ? i18n("The weather can't be reached. Is this PC online?")
-                : i18n("The weather comes from open-meteo.com. Only the place you choose is sent there, and only once you choose one.")
+                : i18n("The weather comes from open-meteo.com. What you type here is sent there to find your city, and nothing before that.")
         }
         Item { visible: field.found.length === 0; Layout.fillHeight: true }
         Row {

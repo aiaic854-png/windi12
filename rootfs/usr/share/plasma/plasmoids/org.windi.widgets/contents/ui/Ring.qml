@@ -12,7 +12,7 @@ Column {
     property bool known: true
     spacing: 6
     Accessible.role: Accessible.Indicator
-    Accessible.name: label + " " + Math.round(value) + "%"
+    Accessible.name: known ? label + " " + Math.round(value) + "%" : label
     Item {
         width: 78; height: 78
         anchors.horizontalCenter: parent.horizontalCenter

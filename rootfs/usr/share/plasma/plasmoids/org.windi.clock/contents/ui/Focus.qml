@@ -19,22 +19,29 @@ QtObject {
     function start() {
         now = Date.now(); end = now + minutes * 60000
         Plasmoid.configuration.focusEnd = end
-        const until = settings.notificationsInhibitedUntil
-        const already = !isNaN(until.getTime()) && until.getTime() > now
-        Plasmoid.configuration.focusQuiet = !already
-        if (!already) { settings.notificationsInhibitedUntil = new Date(end); settings.save() }
+        // Do not disturb may be on already. If it lasts longer than the focus time, leave it alone.
+        const until = quietUntil()
+        Plasmoid.configuration.focusBefore = until > now ? until : 0
+        Plasmoid.configuration.focusQuiet = until < end
+        if (until < end) { settings.notificationsInhibitedUntil = new Date(end); settings.save() }
     }
+    function quietUntil() { const t = settings.notificationsInhibitedUntil.getTime(); return isNaN(t) ? 0 : t }
     function stop() {
+        const mine = Plasmoid.configuration.focusQuiet && Math.abs(quietUntil() - end) < 2000       // not changed by hand meanwhile
+        const before = Plasmoid.configuration.focusBefore
         end = 0; Plasmoid.configuration.focusEnd = 0
-        if (Plasmoid.configuration.focusQuiet) { settings.notificationsInhibitedUntil = undefined; settings.save() }
+        if (mine) { settings.notificationsInhibitedUntil = before > Date.now() ? new Date(before) : undefined; settings.save() }
         Plasmoid.configuration.focusQuiet = false
     }
     function finish() {
         const late = Date.now() - end > 60000          // the PC was off or asleep when it ended
         stop()
         if (late) return
-        shell.connectSource("sh -c 'sleep 0.5; notify-send -a \"" + i18n("Clock") + "\" -i preferences-system-time \"" + i18n("Focus time is over") + "\" \"" + i18n("Well done. Time for a break.") + "\"; pw-play /usr/share/sounds/ocean/stereo/completion-success.oga'")
+        shell.connectSource("sleep 0.5; notify-send -a " + quoted(i18n("Clock")) + " -i preferences-system-time " + quoted(i18n("Focus time is over")) + " " + quoted(i18n("Well done. Time for a break."))
+            + "; pw-play /usr/share/sounds/ocean/stereo/completion-success.oga")
     }
+    // for the shell: a translation may contain an apostrophe or a $
+    function quoted(text) { return "'" + text.replace(/'/g, "'\\''") + "'" }
     property Timer tick: Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: focus.running; onTriggered: { focus.now = Date.now(); if (focus.now >= focus.end) focus.finish() } }
     property P5Support.DataSource shell: P5Support.DataSource { engine: "executable"; onNewData: source => disconnectSource(source) }
 }

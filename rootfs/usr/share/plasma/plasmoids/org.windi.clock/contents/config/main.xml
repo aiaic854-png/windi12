@@ -8,8 +8,12 @@
       <default>0</default>
     </entry>
     <entry name="focusQuiet" type="Bool">
-      <label>Do not disturb was turned on by the focus time, so it ends with it</label>
+      <label>Do not disturb was turned on or made longer by the focus time, so it ends with it</label>
       <default>false</default>
+    </entry>
+    <entry name="focusBefore" type="Double">
+      <label>When Do not disturb would have ended without the focus time, in milliseconds since 1970; 0 when it was off</label>
+      <default>0</default>
     </entry>
   </group>
 </kcfg>

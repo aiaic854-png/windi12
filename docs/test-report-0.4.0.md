@@ -27,7 +27,7 @@ The container has no graphics driver, so KWin drew there without blur, shadows a
 | 10 | The message about updates counted some that could not be installed yet | `apt list` also names updates that are handed out in stages | The new command runs without administrator rights |
 | 11 | `windi-run-exe folder/setup.exe` did not find the file | The folder was changed first | Relative paths, spaces, `.exe` and `.MSI`, with a stand-in for Wine |
 
-Found in the new parts while they were made, and fixed before release: with the Snap map open, a click on Maximize only closed the map; two windows that share a border kept a gap of 7 pixels after resizing.
+Found in the new parts while they were made, and fixed before release: with the Snap map open, a click on Maximize only closed the map; two windows that share a border kept a gap of 7 pixels after resizing; with exactly two photos, Widgets stayed on the second one, and with only broken pictures it kept trying without a pause; a "Do not disturb" that was set earlier could end in the middle of a focus time; and the weather card said that only the chosen city is sent, although the letters typed to find it are sent as well.
 
 ## Tests and results
 
@@ -42,6 +42,8 @@ Found in the new parts while they were made, and fixed before release: with the 
 | Start: type and press `Enter` at once, four apps | 4 of 4 right |
 | Widgets: `Win+W`, notes kept, photos, gauges, weather | Pass, also the message without internet. The weather ran against a stand-in server with the same answers, because open-meteo.com could not be reached from the test computer |
 | Focus time: start, countdown in the taskbar, message at the end | Pass, with a shortened time |
+| Focus time while "Do not disturb" is on: one that lasts longer is left alone, a shorter one is made longer and comes back after Stop | Pass |
+| Photos in Widgets: two pictures, forward and back; three broken pictures, then a good one | Pass |
 | Accent from the wallpaper, back to blue, light and dark | Pass |
 | Welcome: all pages, new wallpapers | Pass |
 | Lock with a password, first letter typed at the sleeping screen | Pass |

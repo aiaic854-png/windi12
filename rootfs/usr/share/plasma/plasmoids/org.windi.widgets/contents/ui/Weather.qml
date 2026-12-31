@@ -1,7 +1,8 @@
 import QtQuick
 
-// Asks open-meteo.com for the weather. It is free, needs no account, and only learns the place
-// that was typed in: until then nothing is sent anywhere.
+// Asks open-meteo.com for the weather. It is free and needs no account. Until someone types a city
+// nothing is sent there. Then it gets the letters typed so far, to find the city, and after that
+// the position of the chosen city, every half hour while the weather shows in the taskbar.
 QtObject {
     id: weather
     property string city

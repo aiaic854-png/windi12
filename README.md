@@ -32,7 +32,7 @@ Every version can still be downloaded. For normal use, take the newest.
 - Floating taskbar, round windows, own icons, six wallpapers in light and dark, and an accent colour that can follow the wallpaper
 - A Start menu that finds apps, files and settings, and shows what you can do with them
 - Snap Layouts (`Win+Z`, or drag a window to the top): give every window its place
-- Widgets (`Win+W`): weather, photos, notes and how busy the PC is. The weather only starts once you choose a city
+- Widgets (`Win+W`): weather, photos, notes and how busy the PC is. The weather only starts once you look for a city
 - Quick Settings (`Win+A`): pick a Wi-Fi network, connect headphones, choose a speaker, volume, brightness, dark mode, night light
 - Click the clock for a calendar, your notifications and a focus timer
 - A Welcome app that sets up your look and installs popular apps (Chrome, Spotify, Discord, Steam and more) with one click each

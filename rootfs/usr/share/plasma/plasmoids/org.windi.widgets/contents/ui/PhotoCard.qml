@@ -18,7 +18,14 @@ Item {
         onStatusChanged: if (status === FolderListModel.Ready && count > 0) card.show(0) }
     property url current
     function show(n) { at = files.count > 0 ? (n + files.count) % files.count : 0; if (files.count > 0) current = files.get(at, "fileUrl") }
-    onCurrentChanged: { const next = front.showing ? back : front; next.source = current }
+    onCurrentChanged: {
+        const next = front.showing ? back : front
+        // with two photos, or after going back, the hidden one already holds the right picture
+        if (String(next.source) === String(current) && next.status === Image.Ready) reveal(next); else next.source = current
+    }
+    function reveal(photo) { failed = 0; front.showing = photo === front; back.showing = photo === back }
+    property int failed: 0                 // pictures in a row that could not be opened
+    function skip() { if (++failed < files.count) show(at + 1) }
     Timer { interval: 9000; repeat: true; running: card.running && files.count > 1; onTriggered: card.show(card.at + 1) }
 
     Item {
@@ -32,13 +39,13 @@ Item {
             anchors.fill: parent; asynchronous: true; autoTransform: true; fillMode: Image.PreserveAspectCrop; sourceSize.width: 720
             opacity: showing ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 700 } }
-            onStatusChanged: if (status === Image.Ready) { front.showing = this === front; back.showing = this === back } else if (status === Image.Error && files.count > 1) Qt.callLater(card.show, card.at + 1)
+            onStatusChanged: if (status === Image.Ready) card.reveal(this); else if (status === Image.Error) Qt.callLater(card.skip)
         }
         Photo { id: front }
         Photo { id: back }
     }
     Item { id: shape; anchors.fill: parent; layer.enabled: true; visible: false; Rectangle { anchors.fill: parent; radius: 14 } }
-    MultiEffect { anchors.fill: parent; source: stack; maskEnabled: true; maskSource: shape; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+    MultiEffect { visible: !card.empty; anchors.fill: parent; source: stack; maskEnabled: true; maskSource: shape; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
     Column {
         visible: card.empty
         anchors { left: parent.left; right: parent.right; margins: 24; verticalCenter: parent.verticalCenter }
