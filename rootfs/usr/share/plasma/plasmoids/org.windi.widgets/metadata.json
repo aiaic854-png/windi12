@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Windi project" }],
+        "Category": "Date and Time",
+        "Description": "Weather, computer, photos and notes in one pop-up",
+        "Icon": "windi-widgets",
+        "Id": "org.windi.widgets",
+        "License": "GPL-3.0-or-later",
+        "Name": "Windi Widgets",
+        "Version": "0.4.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

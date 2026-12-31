@@ -158,10 +158,34 @@ def apps():
                          ("obs", "#6b7795", "#1b2133", "broadcast-fill"), ("code", "#52b6ff", "#0a63b8", "code-bold")):
         put(A, "get-" + n, tile(c1, c2, mark(g, 38)))
     alias(A, "windi-emoji", "preferences-desktop-emoticons", "org.kde.plasma.emojier")
+    # Widgets: four coloured cards
+    cards = "".join(f'<path d="{rrect(x, y, w, h, 5)}" fill="url(#{i})"/>' for x, y, w, h, i in ((9, 9, 21, 27, "w1"), (34, 9, 21, 17, "w2"), (9, 40, 21, 15, "w3"), (34, 30, 21, 25, "w4")))
+    put(A, "windi-widgets", "<defs>" + lin("w1", [(0, "#4ad8f5"), (1, "#2f7bf6")], 0, 9, 0, 36) + lin("w2", [(0, "#ffd25e"), (1, "#ff9a3c")], 0, 9, 0, 26) + lin("w3", [(0, "#ff8fc0"), (1, "#ec4f9a")], 0, 40, 0, 55) +
+        lin("w4", [(0, "#a98bff"), (1, "#6a45f0")], 0, 30, 0, 55) + "</defs>" + cards)
+    weather()
     alias(A, "windi-lock", "dialog-password")
     alias(A, "windi-settings", "kde-frameworks")        # windows of KDE's background service, like the Wi-Fi password
     alias(A, "windi-package", "package-x-generic", "applications-other-package")
     alias(A, "windi-app", "application-x-executable", "applications-other", "unknown-app")
+
+# -------------------------------------------------------------------------- weather
+def weather():
+    """small pictures for the weather in Widgets: sun or moon, a cloud, and what falls out of it"""
+    import math
+    defs = ("<defs>" + lin("s", [(0, "#ffe27a"), (1, "#ff9d2e")], 0, 14, 0, 50) + lin("m", [(0, "#dcd3ff"), (1, "#8b98f0")], 0, 12, 0, 48) + lin("c", [(0, "#ffffff"), (1, "#b3c6ee")], 0, 14, 0, 50) +
+            lin("g", [(0, "#c3cde0"), (1, "#8d9ab8")], 0, 20, 0, 50) + lin("r", [(0, "#6fc6ff"), (1, "#2f7bf6")], 0, 46, 0, 60) + "</defs>")
+    def sun(cx, cy, r):
+        rays = "".join(f'<path d="M{cx + math.cos(a) * r * 1.38:.1f} {cy + math.sin(a) * r * 1.38:.1f}L{cx + math.cos(a) * r * 1.75:.1f} {cy + math.sin(a) * r * 1.75:.1f}" stroke="#ffb23c" stroke-width="{r * .24:.1f}" stroke-linecap="round"/>' for a in (i * math.pi / 4 for i in range(8)))
+        return rays + f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#s)"/>'
+    def moon(x, y, k): return f'<path d="M22 4a18 18 0 1 0 18 24A15 15 0 0 1 22 4z" transform="translate({x} {y}) scale({k})" fill="url(#m)"/>'
+    def cloud(x, y, k, fill="c"): return f'<path d="M14 34a10 10 0 0 1-.8-20A14 14 0 0 1 40 12.500a11 11 0 0 1 1.500 21.500z" transform="translate({x} {y}) scale({k})" fill="url(#{fill})"/>'
+    drop = lambda x, y, l=7: f'<path d="M{x} {y}l-{l * .42:.1f} {l}" stroke="url(#r)" stroke-width="3.400" stroke-linecap="round"/>'
+    flake = lambda x, y: "".join(f'<path d="M{x - math.cos(a) * 3.6:.1f} {y - math.sin(a) * 3.6:.1f}L{x + math.cos(a) * 3.6:.1f} {y + math.sin(a) * 3.6:.1f}" stroke="#8fc4ff" stroke-width="1.800" stroke-linecap="round"/>' for a in (math.pi / 6, math.pi / 2, math.pi * 5 / 6))
+    bolt = '<path d="M34 38l-9 13h7l-3 11 11-14h-7l4-10z" fill="#ffc23c"/>'
+    fog = "".join(f'<path d="M{x} {y}h{w}" stroke="#a9b7d3" stroke-width="3.600" stroke-linecap="round"/>' for x, y, w in ((14, 46, 36), (20, 53, 28), (12, 60, 24)))
+    for name, body in (("clear", sun(32, 32, 14)), ("clear-night", moon(9, 8, 1.15)), ("partly", sun(42, 22, 10) + cloud(3, 20, 1)), ("partly-night", moon(26, 3, .75) + cloud(3, 20, 1)), ("cloudy", cloud(18, 8, .72, "g") + cloud(4, 17, 1.02)),
+                       ("fog", cloud(6, 4, .98, "g") + fog), ("rain", cloud(5, 6, 1, "g") + drop(22, 45) + drop(33, 48, 9) + drop(44, 45)), ("snow", cloud(5, 6, 1) + flake(20, 49) + flake(32, 55) + flake(44, 49)), ("storm", cloud(5, 6, 1, "g") + bolt)):
+        put("apps", "windi-weather-" + name, defs + body)
 
 # -------------------------------------------------------------------------- folders
 GOLD = dict(back=("#f2a92b", "#dd8a12"), front=("#ffdc78", "#ffb735"), line="#fff3c9", ink="#a5640a")

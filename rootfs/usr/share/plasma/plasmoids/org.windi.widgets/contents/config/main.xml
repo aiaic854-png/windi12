@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="shortcutReady" type="Bool">
+      <label>Win+W has been set up once; from then on the user's own choice counts</label>
+      <default>false</default>
+    </entry>
+    <entry name="city" type="String"><default></default></entry>
+    <entry name="latitude" type="Double"><default>0</default></entry>
+    <entry name="longitude" type="Double"><default>0</default></entry>
+    <entry name="notes" type="String"><default></default></entry>
+  </group>
+</kcfg>
