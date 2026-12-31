@@ -6,7 +6,7 @@
 
 | Version | For whom | Download |
 |---|---|---|
-| **Windi 12 v0.3.0** | Everybody: the complete desktop | **[Download](https://github.com/aiaic854-png/windi12/releases/latest)** (1.31 GB) |
+| **Windi 12 v0.3.1** | Everybody: the complete desktop | **[Download](https://github.com/aiaic854-png/windi12/releases/latest)** (1.31 GB) |
 | **Windi kernel 0.1** (new, experimental) | Developers and the curious: Windi's own kernel and boot loader, text only | **[Download](https://github.com/aiaic854-png/windi12/raw/kernel-download/windi-kernel-0.1.iso)** (20 MB) |
 
 > **Early version (0.3).** It has been installed and tested in virtual machines, not yet on a real computer. Try it from a USB stick first, and back up your files before you install.

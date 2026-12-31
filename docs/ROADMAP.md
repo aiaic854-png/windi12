@@ -19,6 +19,7 @@ Each version has one goal. Finish it, release it, show it, then start the next.
 - [x] Calendar and notifications behind the clock
 - [x] Popular apps with one click in Welcome
 - [x] Only the apps and settings pages people use
+- [x] 0.3.1: every app, settings page and shortcut tested, and what was broken fixed
 - [ ] Tested on at least 5 real computers: Wi-Fi, sound, sleep, touchpad, screen brightness
 
 ## 0.4: at home everywhere
