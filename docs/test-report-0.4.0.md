@@ -22,7 +22,7 @@ The container has no graphics driver, so KWin drew there without blur, shadows a
 | 5 | Taskbar icons moved to the left and back were off the middle | KDE's spaces did not work out their size again | Left and middle, twice in a row |
 | 6 | `Win+Down` put a full-size window away at once, and `Win+Left` followed by `Win+Up` did not go to the corner | KDE's own shortcuts | 13 steps, size read back after each |
 | 7 | Office files opened in Zip Files | They are zip files inside, and nothing else claimed them | A `.docx` asks to get LibreOffice. The download itself was not tested |
-| 8 | Task View and `Alt+Tab` said "Home — Dolphin" | KDE's names | `Alt+Tab` says "Home — Files" |
+| 8 | Task View and `Alt+Tab` said "Home — Dolphin" | KDE's names. For Task View KWin also used a second copy of the file inside its library | @TASKVIEW@ |
 | 9 | Task Manager showed a red error without a graphics driver | Its Overview wants to measure a graphics chip | The page is made and valid; see the limits |
 | 10 | The message about updates counted some that could not be installed yet | `apt list` also names updates that are handed out in stages | The new command runs without administrator rights |
 | 11 | `windi-run-exe folder/setup.exe` did not find the file | The folder was changed first | Relative paths, spaces, `.exe` and `.MSI`, with a stand-in for Wine |
@@ -40,7 +40,7 @@ Found in the new parts while they were made, and fixed before release: with the 
 | Snap Layouts with two screens that stand upright: dragged from one to the other, then `Win+Z` | Pass, with two virtual screens |
 | Start: details, filters, own actions of an app, pin and unpin, drag to another place, letters, menu of recent items | Pass |
 | Start: type and press `Enter` at once, four apps | 4 of 4 right |
-| Widgets: `Win+W`, notes kept, photos, gauges, weather | Pass. The weather ran against a stand-in server with the same answers, because open-meteo.com could not be reached from the test computer |
+| Widgets: `Win+W`, notes kept, photos, gauges, weather | Pass, also the message without internet. The weather ran against a stand-in server with the same answers, because open-meteo.com could not be reached from the test computer |
 | Focus time: start, countdown in the taskbar, message at the end | Pass, with a shortened time |
 | Accent from the wallpaper, back to blue, light and dark | Pass |
 | Welcome: all pages, new wallpapers | Pass |

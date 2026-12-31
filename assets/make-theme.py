@@ -182,6 +182,10 @@ def desktoptheme():
                                   ("launcher", 0.0, 0, "", 0), ("launcher-hover", 0.08, 0, "", 0), ("progress", 0.10, 0, "", 0)):
         parts += task(pre, y, tile, w, cls, op); y += 60
     (d / "widgets/tasks.svg").write_text(svg(48, y, parts, CSS))
+    # where a window is about to go (Snap Layouts, or dragging to an edge): tinted glass, so that
+    # what is behind it stays readable
+    glass = frame("", 0, 0, 14, 10, "BG", "LINE", .85, .24).replace('fill="BG"', 'fill="currentColor" class="ColorScheme-Highlight"').replace('fill="LINE"', 'fill="currentColor" class="ColorScheme-Highlight"')
+    (d / "widgets/translucentbackground.svg").write_text(svg(44, 44, glass + hints(6, 6, 6, 6), CSS))
 
 for t in (LIGHT, DARK):
     colors(t)

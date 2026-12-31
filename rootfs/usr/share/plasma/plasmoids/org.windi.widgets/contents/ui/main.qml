@@ -150,7 +150,8 @@ PlasmoidItem {
                     Meter { id: disk; sensorId: "disk/all/usedPercent" }
                     Ring { Layout.fillWidth: true; label: i18n("Processor"); value: cpu.value ?? 0; known: cpu.value !== undefined; tint: "#2f8bf6" }
                     Ring { Layout.fillWidth: true; label: i18n("Memory"); value: memory.value ?? 0; known: memory.value !== undefined; tint: "#9a5cff" }
-                    Ring { Layout.fillWidth: true; label: i18n("Disk"); value: disk.value ?? 0; known: disk.value !== undefined; tint: "#19b8a6" }
+                    // not there while Windi runs from the USB stick
+                    Ring { Layout.fillWidth: true; label: i18n("Disk"); value: disk.value ?? 0; visible: disk.value !== undefined; tint: "#19b8a6" }
                 }
             }
             Card {
