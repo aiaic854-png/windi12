@@ -10,6 +10,8 @@
 #include <KDecoration3/DecorationSettings>
 #include <KDecoration3/DecorationShadow>
 #include <KPluginFactory>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QFile>
 #include <QHash>
 #include <QIcon>
@@ -17,6 +19,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <QTimer>
 #include <QVariantAnimation>
 #include <cmath>
 
@@ -166,6 +169,19 @@ public:
             m_fade.setEndValue(in ? 1.0 : 0.0);
             m_fade.start();
         });
+        if (type == DecorationButtonType::Maximize) {
+            // the mouse rests on the button: show the Snap Layouts (the KWin script org.windi.snap)
+            m_rest.setSingleShot(true);
+            m_rest.setInterval(480);
+            connect(&m_rest, &QTimer::timeout, this, [] {
+                auto call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/component/kwin"),
+                                                           QStringLiteral("org.kde.kglobalaccel.Component"), QStringLiteral("invokeShortcut"));
+                call << QStringLiteral("Windi Snap Layouts at the button");
+                QDBusConnection::sessionBus().send(call);
+            });
+            connect(this, &DecorationButton::hoveredChanged, this, [this](bool in) { in && !isPressed() ? m_rest.start() : m_rest.stop(); });
+            connect(this, &DecorationButton::pressed, this, [this] { m_rest.stop(); });
+        }
         const auto repaint = [this] { update(); };
         connect(this, &DecorationButton::pressedChanged, this, repaint);
         connect(this, &DecorationButton::checkedChanged, this, repaint);
@@ -271,6 +287,7 @@ public:
 
 private:
     QVariantAnimation m_fade;
+    QTimer m_rest;
     qreal m_hover = 0;
 };
 
