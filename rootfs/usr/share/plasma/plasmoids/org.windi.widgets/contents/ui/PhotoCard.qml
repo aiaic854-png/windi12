@@ -45,6 +45,7 @@ Item {
         Photo { id: back }
     }
     Item { id: shape; anchors.fill: parent; layer.enabled: true; visible: false; Rectangle { anchors.fill: parent; radius: 14 } }
+    Rectangle { visible: card.empty; anchors.fill: parent; radius: 14; color: Qt.alpha(Kirigami.Theme.textColor, 0.045); border { width: 1; color: Qt.alpha(Kirigami.Theme.textColor, 0.07) } }
     MultiEffect { visible: !card.empty; anchors.fill: parent; source: stack; maskEnabled: true; maskSource: shape; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
     Column {
         visible: card.empty
