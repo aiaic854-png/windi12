@@ -169,7 +169,15 @@ PlasmoidItem {
             if (event.button === Qt.MiddleButton) { if (root.sink) root.sink.muted = !root.sink.muted }
             else root.expanded = !wasExpanded
         }
-        onWheel: event => root.setVolume(root.volume + (event.angleDelta.y > 0 ? 0.05 : -0.05))
+        // One step of a wheel is 120. A touchpad sends many small pieces, and scrolling sideways none for y.
+        property real turned: 0
+        onWheel: event => {
+            turned += event.angleDelta.y * (event.inverted ? -1 : 1)
+            const steps = Math.trunc(turned / 120)
+            if (steps === 0) return
+            turned -= steps * 120
+            root.setVolume(root.volume + steps * 0.05)
+        }
         Accessible.role: Accessible.Button
         Accessible.name: root.toolTipMainText
         Accessible.description: root.toolTipSubText

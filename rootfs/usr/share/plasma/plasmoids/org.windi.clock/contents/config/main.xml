@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="focusMinutes" type="Int"><default>25</default></entry>
+    <entry name="focusEnd" type="Double">
+      <label>When the running focus time is over, in milliseconds since 1970; 0 when none is running</label>
+      <default>0</default>
+    </entry>
+    <entry name="focusQuiet" type="Bool">
+      <label>Do not disturb was turned on by the focus time, so it ends with it</label>
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>
