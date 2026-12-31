@@ -80,7 +80,8 @@ PlasmaCore.Dialog {
         function togglePin(id) { if (isPinned(id)) pinnedModel.removeFavorite(bare(id)); else pinnedModel.addFavorite(bare(id)); pins++ }
         function path(url) { return decodeURIComponent(String(url).replace("file://", "")) }
         function showInFolder(url) {
-            const quoted = "'" + url.replace(/'/g, "%27") + "'"
+            // for the shell, and for dbus-send, which takes a comma as the start of the next file
+            const quoted = "'" + url.replace(/'/g, "%27").replace(/,/g, "%2C") + "'"
             shell.run("dbus-send --session --print-reply --dest=org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems array:string:" + quoted + " string:''")
             win.close()
         }

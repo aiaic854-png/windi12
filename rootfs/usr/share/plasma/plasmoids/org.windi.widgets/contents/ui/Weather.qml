@@ -52,7 +52,7 @@ QtObject {
     }
     function refresh() { if (set && Date.now() - loadedAt > 15 * 60000) load() }
     function choose(place) { city = place.name; latitude = place.latitude; longitude = place.longitude; now = null; hours = []; days = []; loadedAt = 0; trouble = ""; clock.restart() }
-    function forget() { asked++; city = ""; now = null; hours = []; days = []; loadedAt = 0; trouble = "" }
+    function forget() { asked++; latitude = 0; longitude = 0; city = ""; now = null; hours = []; days = []; loadedAt = 0; trouble = "" }
 
     // what the numbers mean: https://open-meteo.com/en/docs (WMO weather codes)
     function kind(code) { return code <= 1 ? "clear" : code === 2 ? "partly" : code === 3 ? "cloudy" : code <= 48 ? "fog" : code <= 67 || (code >= 80 && code <= 82) ? "rain" : code <= 77 || code === 85 || code === 86 ? "snow" : "storm" }

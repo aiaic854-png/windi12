@@ -43,6 +43,8 @@ Found in the new parts while they were made, and fixed before release: with the 
 | Widgets: `Win+W`, notes kept, photos, gauges, weather | Pass, also the message without internet. The weather ran against a stand-in server with the same answers, because open-meteo.com could not be reached from the test computer |
 | Focus time: start, countdown in the taskbar, message at the end | Pass, with a shortened time |
 | Focus time while "Do not disturb" is on: one that lasts longer is left alone, a shorter one is made longer and comes back after Stop | Pass |
+| Weather turned off: no more requests, also after a restart of the taskbar, and nothing about the city stays in the settings | Pass |
+| "Show in folder" for a file name with a comma, an apostrophe, `%` and `$` | Pass |
 | Photos in Widgets: two pictures, forward and back; three broken pictures, then a good one | Pass |
 | Accent from the wallpaper, back to blue, light and dark | Pass |
 | Welcome: all pages, new wallpapers | Pass |
@@ -52,7 +54,7 @@ Found in the new parts while they were made, and fixed before release: with the 
 
 ## Final ISO
 
-`windi-12-0.4.0-amd64.iso`, 1,309,532,160 bytes, built from commit `829ef62`. Later commits change documents, and one line: the empty photo card in Widgets has its background again. That line was checked in the container.
+`windi-12-0.4.0-amd64.iso`, 1,309,532,160 bytes, built from commit `829ef62`. Later commits change documents and three small things, which were checked in the container: the empty photo card has its background again, "Show in folder" works for file names with a comma, and turning the weather off also forgets the position of the city.
 
 SHA-256: `cd1bd7a1b3943613d64822118e06942e9471b9e203d1ba5aba721e7b03dc5746`
 
