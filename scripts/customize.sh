@@ -80,7 +80,8 @@ python3 "$HERE/scripts/friendly-names.py" "$ROOT"
 printf '[Desktop Entry]\nType=Application\nName=Calamares\nExec=calamares\nIcon=windi-logo\nNoDisplay=true\n' > "$ROOT/usr/local/share/applications/calamares.desktop"
 
 c /usr/lib/windi/task-names
-grep -q 'Windi.plain' "$ROOT/usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/private/effects/WindowHeapDelegate.qml" || { echo "error: Task View has changed, see /usr/lib/windi/task-names" >&2; exit 1; }
+grep -q 'Windi.plain' "$ROOT/usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/private/effects/WindowHeapDelegate.qml" &&
+  ! grep -q '^prefer ' "$ROOT/usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/kwin/private/effects/qmldir" || { echo "error: Task View has changed, see /usr/lib/windi/task-names" >&2; exit 1; }
 python3 "$HERE/scripts/overview-page.py" "$SHARE/plasma-systemmonitor/overview.page" "$SHARE/windi/overview-without-gpu.page"
 
 step "name and version"
