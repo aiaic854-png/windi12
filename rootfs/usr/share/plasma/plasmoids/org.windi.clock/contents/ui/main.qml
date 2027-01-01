@@ -120,12 +120,14 @@ PlasmoidItem {
             visible: history.count > 0
             Layout.fillWidth: true
             Layout.leftMargin: 6; Layout.rightMargin: 6
-            Layout.preferredHeight: Math.min(contentHeight, 260)
+            // the calendar and the focus time below need 440; on a small or enlarged screen the list gets what is left
+            readonly property int room: Math.max(72, Math.min(260, root.availableScreenRect.height - 440))
+            Layout.preferredHeight: Math.min(contentHeight, room)
             clip: true
             spacing: 6
             boundsBehavior: Flickable.StopAtBounds
             model: root.expanded ? history : null
-            readonly property bool scrolls: contentHeight > 260
+            readonly property bool scrolls: contentHeight > room
             PC3.ScrollBar.vertical: PC3.ScrollBar { id: bar; policy: list.scrolls ? PC3.ScrollBar.AsNeeded : PC3.ScrollBar.AlwaysOff }
             delegate: Rectangle {
                 id: note

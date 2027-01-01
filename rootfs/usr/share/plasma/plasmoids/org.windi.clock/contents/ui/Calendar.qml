@@ -13,6 +13,7 @@ ColumnLayout {
     readonly property int start: Qt.locale().firstDayOfWeek % 7
     readonly property int lead: (first.getDay() - start + 7) % 7
     onOpenChanged: if (!open) shift = 0
+    function upper(text) { return text.charAt(0).toUpperCase() + text.slice(1) }       // "Enero 2027", but "1 de enero de 2027"
     spacing: 4
 
     RowLayout {
@@ -20,8 +21,8 @@ ColumnLayout {
         ColumnLayout {
             spacing: 0
             Layout.fillWidth: true; Layout.leftMargin: 6
-            PC3.Label { Layout.fillWidth: true; text: cal.today.toLocaleDateString(Qt.locale(), "dddd"); font { pixelSize: 12 } opacity: 0.7 }
-            PC3.Label { Layout.fillWidth: true; text: cal.shift === 0 ? cal.today.toLocaleDateString(Qt.locale(), Qt.locale().dateFormat(Locale.LongFormat).replace(/,?\s*dddd,?\s*/, "").trim()) : Qt.locale().standaloneMonthName(cal.first.getMonth()) + " " + cal.first.getFullYear(); font { pixelSize: 17; weight: Font.DemiBold; capitalization: Font.Capitalize } }
+            PC3.Label { Layout.fillWidth: true; text: cal.upper(cal.today.toLocaleDateString(Qt.locale(), "dddd")); font { pixelSize: 12 } opacity: 0.7 }
+            PC3.Label { Layout.fillWidth: true; text: cal.upper(cal.shift === 0 ? cal.today.toLocaleDateString(Qt.locale(), Qt.locale().dateFormat(Locale.LongFormat).replace(/,?\s*dddd,?\s*/, "").trim()) : Qt.locale().standaloneMonthName(cal.first.getMonth()) + " " + cal.first.getFullYear()); font { pixelSize: 17; weight: Font.DemiBold } }
         }
         PC3.ToolButton { visible: cal.shift !== 0; text: i18n("Today"); onClicked: cal.shift = 0 }
         PC3.ToolButton { icon.name: "arrow-up"; Accessible.name: i18n("Previous month"); onClicked: cal.shift-- }
