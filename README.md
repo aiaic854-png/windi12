@@ -6,7 +6,7 @@
 
 | Version | For whom | Download |
 |---|---|---|
-| **Windi 12 v0.4.0** | Everybody: the complete desktop | **[Download](https://github.com/aiaic854-png/windi12/releases/latest)** (1.31 GB) |
+| **Windi 12 v0.4.1** | Everybody: the complete desktop | **[Download](https://github.com/aiaic854-png/windi12/releases/latest)** (1.31 GB) |
 | **Windi kernel 0.1** (new, experimental) | Developers and the curious: Windi's own kernel and boot loader, text only | **[Download](https://github.com/aiaic854-png/windi12/raw/kernel-download/windi-kernel-0.1.iso)** (20 MB) |
 
 > **Early version (0.4).** It has been installed and tested in virtual machines, not yet on a real computer. Try it from a USB stick first, and back up your files before you install.
@@ -21,7 +21,8 @@ Every version can still be downloaded. For normal use, take the newest.
 
 | Version | Released | What it brought | ISO size |
 |---|---|---|---|
-| 5: **[v0.4.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.4.0)** | newest | Snap Layouts, Widgets, a better Start menu, focus time | 1.31 GB |
+| 6: **[v0.4.1](https://github.com/aiaic854-png/windi12/releases/tag/v0.4.1)** | newest | Repairs: BUGS bugs fixed | 1.31 GB |
+| 5: [v0.4.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.4.0) | 31 December 2026 | Snap Layouts, Widgets, a better Start menu, focus time | 1.31 GB |
 | 4: [v0.3.1](https://github.com/aiaic854-png/windi12/releases/tag/v0.3.1) | 31 December 2026 | Reliability: tested app by app, with 19 bugs fixed | 1.31 GB |
 | 3: [v0.3.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.3.0) | 29 December 2026 | Own icons, silk wallpapers, round windows, new lock screen, Wi-Fi in two clicks | 1.31 GB |
 | 2: [v0.2.0](https://github.com/aiaic854-png/windi12/releases/tag/v0.2.0) | 29 December 2026 | Quick Settings, floating taskbar, the Welcome app, new sign-in screen | 1.47 GB |

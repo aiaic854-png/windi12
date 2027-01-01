@@ -27,6 +27,7 @@ Each version has one goal. Finish it, release it, show it, then start the next.
 - [x] Start menu: details next to the results, filters, pins that can be moved
 - [x] Focus time in the clock
 - [x] Office files offer to get LibreOffice
+- [x] 0.4.1: small and enlarged screens, files from Windows, and using Start without a mouse, tested and fixed
 - [ ] Tested on at least 5 real computers: Wi-Fi, sound, sleep, touchpad, screen brightness
 
 ## 0.5: at home everywhere

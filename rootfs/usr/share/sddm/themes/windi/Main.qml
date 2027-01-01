@@ -14,7 +14,7 @@ Rectangle {
     property bool busy: false
     property bool typed: false             // was there a password in the last try?
     // Nobody has chosen a scale for the screen yet, so everything grows with it: on a 4K laptop the
-    // password box would be 2 cm wide otherwise. What you click or read up close never gets smaller than 1:1.
+    // password box would be 3 cm wide otherwise. What you click or read up close never gets smaller than 1:1.
     readonly property real unit: Math.max(0.72, Math.min(3, height / 1080, width / 1280))
     readonly property real near: Math.max(1, unit)
 
