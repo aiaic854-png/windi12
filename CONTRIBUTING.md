@@ -32,7 +32,7 @@ You don't need to be a programmer. The most useful things right now:
 
 Everything in `rootfs/` is copied onto the system at the same path.
 
-Before you open a pull request, run:
+Before you open a pull request, run this. With `qt6-declarative-dev-tools` installed it also finds typing mistakes in the QML files:
 
 ```bash
 ./scripts/check.sh

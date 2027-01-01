@@ -1,13 +1,14 @@
 #!/bin/bash
 # wallpaper get           which Windi wallpaper is on the desktop
 # wallpaper NAME          use one of the wallpapers in /usr/share/wallpapers
-if [ "${1:-}" = get ]; then
-  dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-    'string:var d = desktops()[0]; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print(d.readConfig("Image"));' | grep -o 'Windi[A-Z][a-z]*' | head -1
-  exit
-fi
+script() { dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1"; }
+current() { script 'var d = desktops()[0]; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print(d.readConfig("Image"));' | grep -o 'Windi[A-Z][a-z]*' | head -1; }
+[ "${1:-}" = get ] && { current; exit 0; }
 w="/usr/share/wallpapers/${1##*/}"
 [ -n "${1:-}" ] && [ -d "$w" ] || { echo "usage: wallpaper get | NAME" >&2; exit 2; }
+# Plasma misses a change between light and dark while a picture of your own is on the desktop, and
+# would then show the wrong version of the next wallpaper. It looks again when it starts anew.
+[ -n "$(current)" ] || { script 'desktops().forEach(function (d) { d.wallpaperPlugin = "org.kde.color"; })'; script 'desktops().forEach(function (d) { d.wallpaperPlugin = "org.kde.image"; })'; } >/dev/null
 plasma-apply-wallpaperimage "$w"
 # the lock screen has white text, so it always takes the dark version
 kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://$w/contents/images_dark/1920x1080.webp"

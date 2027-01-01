@@ -36,7 +36,11 @@ Item {
                 readonly property bool on: page.filter === modelData[0]
                 width: caption.implicitWidth + 26; height: 28; radius: 14
                 color: on ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, chipArea.containsMouse ? 0.10 : 0.06)
-                border { width: 1; color: on ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.08) }
+                border { width: activeFocus ? 2 : 1; color: activeFocus ? Kirigami.Theme.textColor : on ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.08) }
+                activeFocusOnTab: true
+                Keys.onReturnPressed: page.filter = modelData[0]
+                Keys.onEnterPressed: page.filter = modelData[0]
+                Keys.onSpacePressed: page.filter = modelData[0]
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: on
@@ -128,7 +132,12 @@ Item {
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.text
                 Accessible.onPressAction: modelData.act()
+                activeFocusOnTab: true
+                Keys.onReturnPressed: modelData.act()
+                Keys.onEnterPressed: modelData.act()
+                Keys.onSpacePressed: modelData.act()
                 Rectangle { anchors { fill: parent; margins: 1 } radius: 8; color: Kirigami.Theme.textColor; opacity: actionArea.pressed ? 0.05 : actionArea.containsMouse ? 0.08 : 0 }
+                Rectangle { visible: action.activeFocus; anchors { fill: parent; margins: 1 } radius: 8; color: "transparent"; border { width: 2; color: Kirigami.Theme.highlightColor } }
                 Kirigami.Icon { id: sign; roundToIconSize: false; source: action.modelData.icon; width: 17; height: 17; opacity: 0.85; anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter } }
                 PC3.Label { anchors { left: sign.right; leftMargin: 12; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } text: action.modelData.text; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 13 }
                 MouseArea { id: actionArea; anchors.fill: parent; hoverEnabled: true; onClicked: action.modelData.act() }

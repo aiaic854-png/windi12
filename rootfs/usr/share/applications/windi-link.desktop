@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Internet Shortcuts
+Name[es]=Accesos directos de Internet
+Comment=Opens internet shortcuts from Windows (.url files) in the browser
+Comment[es]=Abre accesos directos de Internet de Windows (archivos .url) en el navegador
+Exec=/usr/lib/windi/open-link %f
+Icon=applications-internet
+NoDisplay=true
+MimeType=application/x-mswinurl;

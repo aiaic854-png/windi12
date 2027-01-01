@@ -156,6 +156,8 @@ plasma-discover
 plasma-discover-backend-flatpak
 # tells you when updates are ready
 libnotify-bin
+# many programs that come as one .AppImage file don't start without it
+libfuse2t64
 flatpak
 packagekit
 appstream

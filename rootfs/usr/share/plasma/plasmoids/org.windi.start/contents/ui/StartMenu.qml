@@ -62,6 +62,7 @@ PlasmaCore.Dialog {
         readonly property int menuHeight: Math.min(720, win.applet ? win.applet.availableScreenRect.height - 40 : 720)
         property bool allApps: false
         readonly property bool searching: search.text.trim().length > 0
+        onAllAppsChanged: focusSearch()        // the button that was pressed is gone now, and the keys with it
 
         Layout.minimumWidth: menuWidth;  Layout.maximumWidth: menuWidth
         Layout.minimumHeight: menuHeight; Layout.maximumHeight: menuHeight
@@ -136,6 +137,7 @@ PlasmaCore.Dialog {
                 font.pixelSize: 14
                 clip: true
                 focus: true
+                activeFocusOnTab: true
                 Accessible.role: Accessible.EditableText
                 Accessible.name: hint.text
                 // The list keeps showing the results of the previous letters for a moment (up to 250 ms
@@ -163,11 +165,14 @@ PlasmaCore.Dialog {
                     // the older search can still end between the last letter and the start of the next search
                     function onQueryFinished() { if (search.started) { search.finished = true; if (search.waiting) search.go() } }
                 }
-                // the filters under the search box: Plasma searches again by itself, with other helpers
+                // the filters under the search box: search again, with other helpers. Plasma does nothing when it
+                // gets the same words twice, so it has to see an empty box in between.
                 function narrow() {
                     results.reset(); started = fresh = finished = false; freshen.stop()
                     runnerModel.runners = { all: [], apps: ["krunner_services"], settings: ["krunner_systemsettings"], files: ["baloosearch", "krunner_recentdocuments", "krunner_placesrunner", "locations"] }[results.filter]
+                    if (runnerModel.query.length > 0) { runnerModel.query = ""; repeat.restart() }
                 }
+                Timer { id: repeat; interval: 60; onTriggered: runnerModel.query = search.text.trim() }
                 Timer { id: freshen; interval: 450; onTriggered: search.fresh = true }
                 Timer { running: search.waiting; interval: 100; repeat: true; onTriggered: { search.patience -= 1; search.go() } }
                 Keys.onDownPressed: event => {
@@ -208,6 +213,8 @@ PlasmaCore.Dialog {
                 title: i18n("Pinned")
                 button: i18n("All apps")
                 onClicked: view.allApps = true
+                Keys.onUpPressed: view.focusSearch()
+                Keys.onDownPressed: pinned.forceActiveFocus()
             }
             GridView {
                 id: pinned
@@ -222,7 +229,8 @@ PlasmaCore.Dialog {
                 model: pinnedModel
                 currentIndex: -1
                 keyNavigationEnabled: true
-                onActiveFocusChanged: if (!activeFocus) currentIndex = -1
+                activeFocusOnTab: true
+                onActiveFocusChanged: currentIndex = activeFocus ? Math.max(0, currentIndex) : -1
                 // dragging an app to another place
                 property int carried: -1
                 moveDisplaced: Transition { NumberAnimation { properties: "x,y"; duration: 170; easing.type: Easing.OutCubic } }
@@ -233,6 +241,7 @@ PlasmaCore.Dialog {
                 }
                 Kirigami.Icon { id: ghost; roundToIconSize: false; parent: pinned; visible: pinned.carried >= 0; width: 50; height: 50; z: 5; opacity: 0.95 }
                 Keys.onUpPressed: event => { if (currentIndex < 6) view.focusSearch(); else event.accepted = false }
+                Keys.onDownPressed: event => { if (currentIndex + 6 >= count && recent.count > 0) recent.forceActiveFocus(); else event.accepted = false }
                 Keys.onReturnPressed: view.launch(pinnedModel, currentIndex)
                 Keys.onEnterPressed: view.launch(pinnedModel, currentIndex)
                 delegate: AppTile {
@@ -261,8 +270,20 @@ PlasmaCore.Dialog {
                 clip: true
                 interactive: false
                 model: recentModel
+                currentIndex: -1
+                keyNavigationEnabled: true
+                activeFocusOnTab: count > 0
+                // the ones that don't fit are not shown, so the keys must not go there either
+                readonly property int room: 2 * Math.floor(height / cellHeight)
+                onActiveFocusChanged: currentIndex = activeFocus ? Math.max(0, currentIndex) : -1
+                Keys.onUpPressed: event => { if (currentIndex < 2) pinned.forceActiveFocus(); else event.accepted = false }
+                Keys.onDownPressed: event => event.accepted = currentIndex + 2 >= room
+                Keys.onRightPressed: event => event.accepted = currentIndex + 1 >= room
+                Keys.onReturnPressed: view.launch(recentModel, currentIndex)
+                Keys.onEnterPressed: view.launch(recentModel, currentIndex)
                 delegate: ResultRow {
                     width: recent.cellWidth; height: recent.cellHeight
+                    selected: GridView.isCurrentItem && recent.activeFocus
                     visible: y + height <= recent.height
                     onTriggered: view.launch(recentModel, index)
                     onMenuRequested: (x, y) => contextMenu.openFor(this, model, recentModel, index, x, y)

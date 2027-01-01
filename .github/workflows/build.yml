@@ -22,7 +22,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Read the version
         run: |
@@ -40,7 +40,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q mmdebstrap squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin \
-            mtools dosfstools librsvg2-bin ubuntu-keyring webp shellcheck python3-numpy python3-pil
+            mtools dosfstools librsvg2-bin ubuntu-keyring webp shellcheck python3-numpy python3-pil qt6-declarative-dev-tools
 
       - name: Check the source
         if: env.NEW == 'yes'

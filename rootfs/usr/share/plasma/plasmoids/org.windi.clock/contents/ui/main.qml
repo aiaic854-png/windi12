@@ -73,7 +73,9 @@ PlasmoidItem {
             columnSpacing: 9; rowSpacing: 4
             Column {
                 spacing: 0
-                Text { anchors.right: root.vertical ? undefined : parent.right; text: root.timeText; color: Kirigami.Theme.textColor; font { family: Kirigami.Theme.defaultFont.family; pixelSize: root.vertical ? 11 : 13; weight: Font.Medium } }
+                // on an upright taskbar "12:47 PM" is wider than the taskbar, so "PM" goes below, and the text shrinks to fit
+                Text { anchors.right: root.vertical ? undefined : parent.right; width: root.vertical ? compact.width - 8 : undefined; text: root.vertical ? root.timeText.replace(/\s+/, "\n") : root.timeText
+                       horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignRight; fontSizeMode: root.vertical ? Text.HorizontalFit : Text.FixedSize; minimumPixelSize: 7; color: Kirigami.Theme.textColor; font { family: Kirigami.Theme.defaultFont.family; pixelSize: root.vertical ? 11 : 13; weight: Font.Medium } }
                 Text { anchors.right: root.vertical ? undefined : parent.right; visible: !root.vertical; text: root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat); color: Kirigami.Theme.textColor; opacity: 0.85; font { family: Kirigami.Theme.defaultFont.family; pixelSize: 11 } }
             }
             Rectangle {        // how long the focus time still takes
@@ -118,18 +120,21 @@ PlasmoidItem {
             visible: history.count > 0
             Layout.fillWidth: true
             Layout.leftMargin: 6; Layout.rightMargin: 6
-            Layout.preferredHeight: Math.min(contentHeight, 260)
+            // the calendar and the focus time below need 440; on a small or enlarged screen the list gets what is left
+            readonly property int room: Math.max(72, Math.min(260, root.availableScreenRect.height - 440))
+            Layout.preferredHeight: Math.min(contentHeight, room)
             clip: true
             spacing: 6
             boundsBehavior: Flickable.StopAtBounds
             model: root.expanded ? history : null
-            PC3.ScrollBar.vertical: PC3.ScrollBar { policy: list.contentHeight > list.height ? PC3.ScrollBar.AsNeeded : PC3.ScrollBar.AlwaysOff }
+            readonly property bool scrolls: contentHeight > room
+            PC3.ScrollBar.vertical: PC3.ScrollBar { id: bar; policy: list.scrolls ? PC3.ScrollBar.AsNeeded : PC3.ScrollBar.AlwaysOff }
             delegate: Rectangle {
                 id: note
                 required property var model
                 required property int index
                 readonly property bool job: model.type === NotificationManager.Notifications.JobType
-                width: ListView.view.width
+                width: list.width - (list.scrolls ? bar.width + 2 : 0)        // next to the scroll bar, not under it
                 height: body.implicitHeight + 20
                 radius: 10
                 color: Qt.alpha(Kirigami.Theme.textColor, noteArea.containsMouse ? 0.09 : 0.055)

@@ -1,0 +1,8 @@
+#!/bin/bash
+# Opens an internet shortcut from Windows (a .url file) in the browser. Only web pages: such a file
+# can come from anywhere, and it may just as well point to a program.
+url="$(grep -aim1 '^URL=' "${1:?usage: open-link FILE.url}" | tr -d '\r\0')"; url="${url#*=}"
+case "${url,,}" in
+  http://?*|https://?*) exec xdg-open "$url" ;;
+  *) kdialog --title "Internet shortcut" --error "This shortcut does not lead to a web page, so Windi can't open it."; exit 1 ;;
+esac

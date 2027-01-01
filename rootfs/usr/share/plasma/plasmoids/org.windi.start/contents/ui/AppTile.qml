@@ -39,8 +39,9 @@ Item {
         anchors { top: icon.bottom; topMargin: 5; left: parent.left; right: parent.right; leftMargin: 4; rightMargin: 4 }
         text: tile.model.display ?? ""
         horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        maximumLineCount: 1
+        // long names get a second line: "Administrador de tareas"
+        wrapMode: Text.Wrap; elide: Text.ElideRight
+        maximumLineCount: 2; lineHeight: 0.9
         font.pixelSize: 12
         opacity: tile.lifted ? 0 : 1
     }

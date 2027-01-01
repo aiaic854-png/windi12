@@ -27,7 +27,7 @@ PlasmoidItem {
         wanted: true
         Component.onCompleted: { latitude = Plasmoid.configuration.latitude; longitude = Plasmoid.configuration.longitude; city = Plasmoid.configuration.city }
         function keep() { Plasmoid.configuration.latitude = latitude; Plasmoid.configuration.longitude = longitude; Plasmoid.configuration.city = city }
-        onLoadedAtChanged: if (loadedAt > 0) keep()
+        onChosen: keep()               // right away: the service may be busy, and the city must not be lost
         onSetChanged: if (!set && Plasmoid.configuration.city !== "") keep()
     }
     P5Support.DataSource { id: shell; engine: "executable"; onNewData: source => disconnectSource(source) }

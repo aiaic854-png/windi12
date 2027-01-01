@@ -41,6 +41,9 @@ PlasmoidItem {
     PlasmaNM.NetworkStatus { id: nmStatus }
     PlasmaNM.WirelessStatus { id: wifi }
     PlasmaNM.ConnectionIcon { id: nmIcon }
+    // nmStatus.activeConnections is never empty: without a network it holds the word "Disconnected", in
+    // the language of the user. The name of the icon is the same in every language.
+    readonly property bool online: nmIcon.connectionIcon.length > 0 && !/available|disconnect|flightmode/.test(nmIcon.connectionIcon)
     readonly property bool wifiOn: nmDevices.wirelessDeviceAvailable && nmEnabled.wirelessEnabled
 
     // ---- Bluetooth ----------------------------------------------------------
@@ -256,8 +259,8 @@ PlasmoidItem {
                 Tile {
                     icon: "network-wired-symbolic"; title: i18n("Internet")
                     available: !nmDevices.wirelessDeviceAvailable
-                    on: nmStatus.activeConnections.length > 0; more: true
-                    status: on ? i18n("Connected") : i18n("Cable not connected")
+                    on: root.online; more: true
+                    status: on ? i18n("Connected") : nmIcon.connecting ? i18n("Connecting…") : i18n("Not connected")
                     onToggled: root.settings("kcm_networkmanagement")
                     onMoreClicked: root.settings("kcm_networkmanagement")
                 }
