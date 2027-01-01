@@ -35,7 +35,7 @@
 | 18 | Older `.AppImage` programs don't start | `libfuse2` was missing | The library is there. Files asks before it starts one; no older AppImage was tried |
 | 19 | `.aiff` and `.pls` opened nothing | Not listed | Media Player is offered |
 | 20 | With several accounts, the sign-in screen needed a mouse | No keys for it | Arrow keys, three accounts |
-| 21 | The installer set up "Spanish (United States)" for people who chose Spain twice | It starts at New York, makes a valid language of that, and keeps it as if the user had chosen it | INSTALLER |
+| 21 | The installer set up "Spanish (United States)" for people who chose Spain twice | It starts at New York, makes a valid language of that, and keeps it as if the user had chosen it | In the installer of the final ISO: "español de España (España)" |
 
 `scripts/check.sh` now also finds typing mistakes in QML files. One was made on the way, and took the clock away.
 
@@ -57,3 +57,28 @@
 | Start from the ISO on UEFI with Secure Boot | Pass: Secure Boot on, no failed system services. The picture shown while the desktop loads ran past its time limit, as in 0.4.0 |
 | Install on an empty disk in Spanish (UEFI with Secure Boot), start from the disk, sign in | Pass: no errors in the installer's log, no failed system services. Done with the build before the final one |
 | Sign out with Welcome open | Pass, 12 seconds in a machine that is 10 to 20 times slower than a PC |
+
+## Final ISO
+
+`windi-12-0.4.1-amd64.iso`, 1,309,595,648 bytes, built from commit `906db20`. Later commits change documents and the GitHub build only.
+
+SHA-256: `063eb57e4a113a6d37a022e7b4cbf0ef22d6322f40cbd0c8ac2748525a8aeda8`
+
+| Check | Result |
+|---|---|
+| Checksums of all 627 files in the ISO | Pass |
+| Windi's own files in the ISO are the same as in the source | Pass. `kdeglobals` differs on purpose: the build adds to it |
+| Starts on BIOS to the desktop and the installer | Pass, no failed system services |
+| Starts on UEFI with Secure Boot to the desktop | Pass, with the build before it. Its source differs only in one line for the USB stick, which the BIOS test above ran |
+
+A build made by GitHub from the same source has another checksum, because the build date and the newest Ubuntu packages are part of it.
+
+## Known limits
+
+- **No real hardware.** Wi-Fi, sound, sleep, touchpad, brightness, battery, Bluetooth and printing depend on the PC. Try the USB stick first.
+- **Not repeated for this version:** encryption, installing next to Windows, updates, sleep, and getting apps from the store. Their code did not change.
+- **Other languages:** the installer, KDE's programs and the app names are translated. Windi's own texts (Start, Quick Settings, Widgets, Welcome) and Firefox are in English, and the folders in the home folder have English names.
+- **Changing the wallpaper in Settings** instead of Welcome can still show the wrong version after a picture of your own. Changing between light and dark once puts it right.
+- **Files** with the ending `.torrent`, `.mid` or `.lnk` have no program. E-books (`.epub`) open in Zip Files. The App Store has programs for most of them.
+- The desktop needed up to four minutes to start in the virtual machines without hardware acceleration.
+- **There is no upgrade from 0.4.0.** Install from the ISO.
