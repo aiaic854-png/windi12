@@ -149,15 +149,22 @@ browser=org.kde.falkon.desktop; [ -e "$SHARE/applications/firefox.desktop" ] && 
   for t in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do echo "$t=$browser"; done
   for t in image/png image/jpeg image/gif image/webp image/svg+xml image/bmp image/tiff; do echo "$t=org.kde.gwenview.desktop"; done
   for t in video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo; do echo "$t=org.kde.haruna.desktop"; done
-  for t in audio/mpeg audio/flac audio/ogg audio/x-wav audio/mp4 audio/x-opus+ogg audio/aac; do echo "$t=org.kde.haruna.desktop"; done
+  for t in audio/mpeg audio/flac audio/ogg audio/x-wav audio/mp4 audio/x-opus+ogg audio/aac audio/x-aiff audio/x-scpls; do echo "$t=org.kde.haruna.desktop"; done
   for t in application/x-ms-dos-executable application/x-msdos-program application/x-msdownload application/vnd.microsoft.portable-executable application/x-msi application/x-ms-installer; do echo "$t=windi-run-exe.desktop"; done
-  # LibreOffice once it is there, and until then the helper that gets it
+  # Office files: LibreOffice once it is there, and until then the helper that gets it
   l=org.libreoffice.LibreOffice
-  for t in application/msword application/vnd.openxmlformats-officedocument.wordprocessingml.document application/vnd.oasis.opendocument.text application/rtf; do echo "$t=$l.writer.desktop;windi-office.desktop;"; done
-  for t in application/vnd.ms-excel application/vnd.openxmlformats-officedocument.spreadsheetml.sheet application/vnd.oasis.opendocument.spreadsheet; do echo "$t=$l.calc.desktop;windi-office.desktop;"; done
-  for t in application/vnd.ms-powerpoint application/vnd.openxmlformats-officedocument.presentationml.presentation application/vnd.oasis.opendocument.presentation; do echo "$t=$l.impress.desktop;windi-office.desktop;"; done
+  for t in $(sed -n 's/^MimeType=//p' "$SHARE/applications/windi-office.desktop" | tr ';' ' '); do
+    case "$t" in
+      *excel*|*spreadsheet*)                 part=calc ;;
+      *powerpoint*|*presentation*)           part=impress ;;
+      *graphics*|*visio*|*publisher*)        part=draw ;;
+      *)                                     part=writer ;;
+    esac
+    echo "$t=$l.$part.desktop;windi-office.desktop;"
+  done
   echo "application/pdf=$browser"
   echo 'text/plain=org.kde.kwrite.desktop'
+  echo 'application/x-mswinurl=windi-link.desktop'
   echo 'inode/directory=org.kde.dolphin.desktop'
 } > "$ROOT/etc/xdg/mimeapps.list"
 sed -i "/^BrowserApplication=/d; s/^TerminalApplication=/BrowserApplication=$browser\nTerminalApplication=/" "$ROOT/etc/xdg/kdeglobals"

@@ -14,7 +14,7 @@ QtObject {
     property var now: null                 // {temperature, code, day}
     property var hours: []                 // [{time, temperature, code, day}]
     property var days: []                  // [{date, high, low, code}]
-    property string trouble                // "" or "offline"
+    property string trouble                // "", "offline", or "busy": the service answers, but with no weather (too many people ask)
     property double loadedAt: 0
     property string server: "https://api.open-meteo.com"
     property string finder: "https://geocoding-api.open-meteo.com"
@@ -25,22 +25,22 @@ QtObject {
             if (x.readyState !== XMLHttpRequest.DONE) return
             let data = null
             try { if (x.status === 200) data = JSON.parse(x.responseText) } catch (e) { }
-            done(data)
+            done(data, data ? "" : x.status > 0 ? "busy" : "offline")
         }
         x.open("GET", url); x.send()
     }
-    function find(name, done) {            // done([{name, region, latitude, longitude}]), or null without internet
-        get(finder + "/v1/search?count=6&language=" + Qt.locale().name.split("_")[0] + "&name=" + encodeURIComponent(name), data =>
-            done(data ? (data.results ?? []).map(r => ({ name: r.name, region: [r.admin1, r.country].filter(s => s && s !== r.name).join(", "), latitude: r.latitude, longitude: r.longitude })) : null))
+    function find(name, done) {            // done([{name, region, latitude, longitude}], ), or done(null, trouble)
+        get(finder + "/v1/search?count=6&language=" + Qt.locale().name.split("_")[0] + "&name=" + encodeURIComponent(name), (data, problem) =>
+            done(data ? (data.results ?? []).map(r => ({ name: r.name, region: [r.admin1, r.country].filter(s => s && s !== r.name).join(", "), latitude: r.latitude, longitude: r.longitude })) : null, problem))
     }
     property int asked: 0
     function load() {
         if (!set) return
         const mine = ++asked               // an answer for a city that was changed meanwhile doesn't count
         get(server + "/v1/forecast?latitude=" + latitude + "&longitude=" + longitude + "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day"
-            + "&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=6" + (imperial ? "&temperature_unit=fahrenheit" : ""), data => {
+            + "&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=6" + (imperial ? "&temperature_unit=fahrenheit" : ""), (data, problem) => {
             if (mine !== asked) return
-            if (!data || !data.current) { trouble = "offline"; return }
+            if (!data || !data.current) { trouble = problem || "busy"; return }
             const c = data.current, h = data.hourly, d = data.daily
             now = { temperature: c.temperature_2m, code: c.weather_code, day: c.is_day === 1 }
             // the times are those of the place itself, written like "2026-12-31T14:00", so compare them as text
@@ -51,7 +51,8 @@ QtObject {
         })
     }
     function refresh() { if (set && Date.now() - loadedAt > 15 * 60000) load() }
-    function choose(place) { city = place.name; latitude = place.latitude; longitude = place.longitude; now = null; hours = []; days = []; loadedAt = 0; trouble = ""; clock.restart() }
+    signal chosen()
+    function choose(place) { city = place.name; latitude = place.latitude; longitude = place.longitude; now = null; hours = []; days = []; loadedAt = 0; trouble = ""; clock.restart(); chosen() }
     function forget() { asked++; latitude = 0; longitude = 0; city = ""; now = null; hours = []; days = []; loadedAt = 0; trouble = "" }
 
     // what the numbers mean: https://open-meteo.com/en/docs (WMO weather codes)
@@ -70,5 +71,5 @@ QtObject {
     }
     function degrees(t) { return Math.round(t) + "°" }
 
-    property Timer clock: Timer { interval: weather.trouble ? 120000 : 30 * 60000; repeat: true; running: weather.set && weather.wanted; triggeredOnStart: true; onTriggered: weather.load() }
+    property Timer clock: Timer { interval: weather.trouble === "offline" ? 2 * 60000 : weather.trouble === "busy" ? 10 * 60000 : 30 * 60000; repeat: true; running: weather.set && weather.wanted; triggeredOnStart: true; onTriggered: weather.load() }
 }

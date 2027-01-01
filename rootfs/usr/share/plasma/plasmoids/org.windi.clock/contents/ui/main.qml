@@ -73,7 +73,9 @@ PlasmoidItem {
             columnSpacing: 9; rowSpacing: 4
             Column {
                 spacing: 0
-                Text { anchors.right: root.vertical ? undefined : parent.right; text: root.timeText; color: Kirigami.Theme.textColor; font { family: Kirigami.Theme.defaultFont.family; pixelSize: root.vertical ? 11 : 13; weight: Font.Medium } }
+                // on an upright taskbar "12:47 PM" is wider than the taskbar, so "PM" goes below, and the text shrinks to fit
+                Text { anchors.right: root.vertical ? undefined : parent.right; width: root.vertical ? compact.width - 8 : undefined; text: root.vertical ? root.timeText.replace(/\s+/, "\n") : root.timeText
+                       horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignRight; fontSizeMode: root.vertical ? Text.HorizontalFit : Text.FixedSize; minimumPixelSize: 7; color: Kirigami.Theme.textColor; font { family: Kirigami.Theme.defaultFont.family; pixelSize: root.vertical ? 11 : 13; weight: Font.Medium } }
                 Text { anchors.right: root.vertical ? undefined : parent.right; visible: !root.vertical; text: root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat); color: Kirigami.Theme.textColor; opacity: 0.85; font { family: Kirigami.Theme.defaultFont.family; pixelSize: 11 } }
             }
             Rectangle {        // how long the focus time still takes

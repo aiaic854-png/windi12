@@ -59,11 +59,16 @@ QQC2.ApplicationWindow {
     // "Check this USB stick" in the boot menu: "busy", "good" or "bad"
     property string stick: Qt.application.arguments.indexOf("--check") >= 0 ? "busy" : ""
     Component.onCompleted: {
-        shell.run("/usr/lib/windi/taskbar get"); shell.run("/usr/lib/windi/wallpaper get"); shell.run("/usr/lib/windi/get-app list")
-        shell.run("kreadconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel"); shell.run("/usr/lib/windi/nvidia check")
-        shell.run("/usr/lib/windi/accent get"); shell.run("test -e " + everyTimeFile)
+        readLook(); shell.run("/usr/lib/windi/get-app list"); shell.run("/usr/lib/windi/nvidia check"); shell.run("test -e " + everyTimeFile)
         if (stick) shell.run("/usr/lib/windi/stick-check")
     }
+    // Again when the page opens: at the very first sign-in this window is there before the taskbar is
+    // finished, and later somebody may have changed things in Settings.
+    function readLook() {
+        shell.run("/usr/lib/windi/taskbar get"); shell.run("/usr/lib/windi/wallpaper get"); shell.run("/usr/lib/windi/accent get")
+        shell.run("kreadconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel")
+    }
+    onPageChanged: if (page === 1) readLook()
     function look(kind) {
         auto = kind === "auto"
         shell.run(auto ? "kwriteconfig6 --notify --file kdeglobals --group KDE --key AutomaticLookAndFeel --type bool true" : "plasma-apply-lookandfeel -a org.windi." + kind + ".desktop")
@@ -154,7 +159,7 @@ QQC2.ApplicationWindow {
     component MiniDesktop: Item {
         property bool night: false
         anchors.fill: parent
-        Image { anchors { fill: parent; margins: 1 } fillMode: Image.PreserveAspectCrop; source: "file:///usr/share/windi/preview/" + win.wallpaper + (parent.night ? "-dark" : "-light") + ".webp" }
+        Image { anchors { fill: parent; margins: 1 } fillMode: Image.PreserveAspectCrop; source: "file:///usr/share/windi/preview/" + (win.wallpaper || "WindiSilk") + (parent.night ? "-dark" : "-light") + ".webp" }
         Rectangle {
             x: parent.width * 0.30; y: parent.height * 0.16; width: parent.width * 0.40; height: parent.height * 0.50; radius: 4
             color: parent.night ? "#1c1e26" : "#f3f4f7"; border.color: "#30808080"

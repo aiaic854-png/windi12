@@ -16,6 +16,8 @@ Rectangle {
     implicitHeight: 226
     radius: 14
     gradient: Gradient { GradientStop { position: 0; color: card.sky[0] } GradientStop { position: 1; color: card.sky[1] } }
+    readonly property string loaded: Qt.formatTime(new Date(weather.loadedAt), Qt.locale().timeFormat(Locale.ShortFormat))
+    function excuse(trouble) { return trouble === "busy" ? i18n("The weather service is busy. Windi tries again in a few minutes.") : i18n("The weather can't be reached. Is this PC online?") }
     component Words: Text { color: "white"; textFormat: Text.PlainText; font { family: Kirigami.Theme.defaultFont.family; pixelSize: 12 } }
 
     // ---- the weather
@@ -46,7 +48,7 @@ Rectangle {
         }
         Words {
             visible: card.weather.now === null || card.weather.trouble !== ""
-            text: card.weather.trouble !== "" ? (card.weather.now ? i18n("No internet: this is from %1", Qt.formatTime(new Date(card.weather.loadedAt), Qt.locale().timeFormat(Locale.ShortFormat))) : i18n("The weather can't be reached. Is this PC online?")) : i18n("Looking outside…")
+            text: card.weather.trouble !== "" ? (card.weather.now ? (card.weather.trouble === "busy" ? i18n("The service is busy: this is from %1", card.loaded) : i18n("No internet: this is from %1", card.loaded)) : card.excuse(card.weather.trouble)) : i18n("Looking outside…")
             opacity: 0.9; wrapMode: Text.Wrap; Layout.fillWidth: true
         }
         Item { Layout.fillHeight: true }
@@ -80,11 +82,11 @@ Rectangle {
                 font { family: Kirigami.Theme.defaultFont.family; pixelSize: 13 }
                 Accessible.name: i18n("City")
                 property var found: []
-                property string state_: ""        // "", "busy", "none" or "offline"
+                property string state_: ""        // "", "looking", "none", "offline" or "busy"
                 function look() {
                     const words = text.trim(); if (words.length < 2) return
-                    state_ = "busy"
-                    card.weather.find(words, places => { if (words !== text.trim()) return; found = places ?? []; state_ = places === null ? "offline" : places.length === 0 ? "none" : "" })
+                    state_ = "looking"
+                    card.weather.find(words, (places, trouble) => { if (words !== text.trim()) return; found = places ?? []; state_ = places === null ? trouble : places.length === 0 ? "none" : "" })
                 }
                 onTextChanged: { found = []; state_ = ""; if (text.trim().length > 1) wait.restart(); else wait.stop() }
                 onAccepted: { if (found.length > 0) card.take(found[0]); else look() }
@@ -115,7 +117,7 @@ Rectangle {
         Words {
             visible: field.found.length === 0
             Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.9; lineHeight: 1.15
-            text: field.state_ === "busy" ? i18n("Looking…") : field.state_ === "none" ? i18n("No city with that name. Try another spelling.") : field.state_ === "offline" ? i18n("The weather can't be reached. Is this PC online?")
+            text: field.state_ === "looking" ? i18n("Looking…") : field.state_ === "none" ? i18n("No city with that name. Try another spelling.") : field.state_ === "offline" ? card.excuse("offline") : field.state_ === "busy" ? i18n("The weather service is busy. Try again in a few minutes.")
                 : i18n("The weather comes from open-meteo.com. What you type here is sent there to find your city, and nothing before that.")
         }
         Item { visible: field.found.length === 0; Layout.fillHeight: true }
