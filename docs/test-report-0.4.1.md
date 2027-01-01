@@ -8,7 +8,7 @@
 |---|---|
 | The built system in a container, at full speed, 1366 × 768 | The shell, file types, Welcome, wallpapers. Clicks and keys were sent to the real desktop |
 | The same at 1920 × 1080 with 150 % scaling, in Spanish | What a laptop with an enlarged screen shows. Not tested before |
-| The sign-in screen alone, at 3840 × 2160 and 1024 × 768 | Its size, and several accounts |
+| The sign-in screen alone, at 3840 × 2160, 1440 × 2560, 1366 × 768 and 1024 × 768 | Its size, and several accounts |
 | QEMU, UEFI with Secure Boot, started from the ISO | Start, a real network card, installing |
 
 ## Bugs found and fixed
@@ -38,3 +38,20 @@
 | 21 | The installer set up "Spanish (United States)" for people who chose Spain twice | It starts at New York, makes a valid language of that, and keeps it as if the user had chosen it | INSTALLER |
 
 `scripts/check.sh` now also finds typing mistakes in QML files. One was made on the way, and took the clock away.
+
+## Tests and results
+
+| Test | Result |
+|---|---|
+| Start: type and press `Enter` at once, without and with a filter | 11 of 11 right |
+| Start with the keyboard only: All apps, pins, recent files, filters, the buttons at the bottom | Pass |
+| Start: drag a pinned app to another place | Pass |
+| Taskbar at the bottom, on the left and at the top, with every pop-up | Pass |
+| Windows: `Win+Left`, `Win+Up`, `Win+Right`, `Win+Down` in a row; Snap Layouts at 150 % | Pass |
+| About 110 file types: which program opens them | Pass, except types Windi has no program for, like `.torrent` and `.mid` |
+| Widgets: weather, notes, photos, gauges, the next days | Pass. The city search of open-meteo.com was asked for real; the forecast had reached its limit for that day, so it came from a stand-in server with the same answers |
+| Notifications with long text, links and special letters; remove one | Pass |
+| Focus time with Do not disturb; dark mode | Pass |
+| Lock after 15 minutes, wrong and right password | Pass |
+| The 12 one-click apps in Welcome | All still in the store. None was installed this time |
+| Start from the ISO on UEFI with Secure Boot | Pass: Secure Boot on, no failed system services. The picture shown while the desktop loads ran past its time limit, as in 0.4.0 |
