@@ -21,6 +21,10 @@ chmod 755 "/root/home/$USERNAME/Desktop/windi-install.desktop"
 cp "/root/home/$USERNAME/Desktop/windi-install.desktop" /root/usr/share/applications/
 chroot /root chown -R "$USERNAME:$USERNAME" "/home/$USERNAME" || true
 printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > /root/etc/xdg/kscreenlockerrc
+# The installer starts with New York on the map. For Spanish it would make "Spanish (United States)" of that
+# and keep it, whatever place is chosen afterwards. Without this line it takes Spanish of Spain, or of the
+# country that was picked on the first page. The installed system has the whole list.
+sed -i '/^es_US/d' /root/usr/share/i18n/SUPPORTED 2>/dev/null || true
 # there is no password that could protect saved passwords, so don't ask for one
 printf '[Wallet]\nEnabled=false\nFirst Use=false\n' > /root/etc/xdg/kwalletrc
 # never sleep in the middle of an installation
