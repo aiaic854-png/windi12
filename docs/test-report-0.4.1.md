@@ -29,7 +29,7 @@
 | 12 | "1 De Enero De 2027" | Capitals for every word | "1 de enero de 2027", "Febrero 2027" |
 | 13 | Weather: "Is this PC online?" when the service refuses because too many people ask | Every failure counted as no internet | With a stand-in server that answers like the real one did that day |
 | 14 | Weather: the city was forgotten when the service did not answer the first time | It was only kept after the first answer | City chosen while the stand-in server refused, taskbar restarted: still there |
-| 15 | Welcome said "On the left" for icons in the middle, at the first sign-in | It asked before the taskbar was ready, and only once | Asks again when the page opens; tested with a changed taskbar |
+| 15 | Welcome said "On the left" for icons in the middle, at the first sign-in | It asked before the taskbar was ready, and only once | Asks again when the page opens. Right at the first sign-in after a real installation, where Welcome was there before the taskbar |
 | 16 | A Windi wallpaper appeared in its dark version on a light desktop | Plasma misses the change between light and dark while a picture of your own is shown | Four orders of light, dark, own picture and Windi wallpaper: 4 of 4 right |
 | 17 | The small pictures in Welcome were empty with a wallpaper of your own | No stand-in | Shows Silk |
 | 18 | Older `.AppImage` programs don't start | `libfuse2` was missing | The library is there. Files asks before it starts one; no older AppImage was tried |
@@ -55,3 +55,5 @@
 | Lock after 15 minutes, wrong and right password | Pass |
 | The 12 one-click apps in Welcome | All still in the store. None was installed this time |
 | Start from the ISO on UEFI with Secure Boot | Pass: Secure Boot on, no failed system services. The picture shown while the desktop loads ran past its time limit, as in 0.4.0 |
+| Install on an empty disk in Spanish (UEFI with Secure Boot), start from the disk, sign in | Pass: no errors in the installer's log, no failed system services. Done with the build before the final one |
+| Sign out with Welcome open | Pass, 12 seconds in a machine that is 10 to 20 times slower than a PC |
