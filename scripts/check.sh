@@ -18,6 +18,17 @@ for f in glob.glob("rootfs/etc/calamares/**/*.conf", recursive=True) + glob.glob
     list(yaml.safe_load_all(open(f)))
 P
 
+# a typing mistake in one of these files takes the Start menu, the clock or the sign-in screen away. The
+# checker doesn't know KDE's parts and warns about all of them, so only look for what it can't even read.
+qmllint="$(command -v qmllint || ls /usr/lib/qt6/bin/qmllint 2>/dev/null || true)"
+if [ -n "$qmllint" ]; then
+  # (it also ends with an error for a warning, so look at its text only)
+  broken="$(find rootfs -name '*.qml' -print0 | xargs -0 "$qmllint" 2>&1 | grep -E ':[0-9]+: (Expected token|Unexpected token|Syntax error|Unclosed|Illegal)' || true)"
+  [ -z "$broken" ] || { echo "$broken"; bad "a QML file can't be read"; }
+else
+  echo "note: qmllint (qt6-declarative-dev-tools) is missing, so the QML files were not checked"
+fi
+
 # every installer step that has its own settings file must find it
 for conf in $(grep -oP '(?<=config: ).*' rootfs/etc/calamares/settings.conf); do
   [ -e "rootfs/etc/calamares/modules/$conf" ] || bad "installer refers to missing $conf"

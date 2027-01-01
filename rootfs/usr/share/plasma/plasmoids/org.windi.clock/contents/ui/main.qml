@@ -125,13 +125,14 @@ PlasmoidItem {
             spacing: 6
             boundsBehavior: Flickable.StopAtBounds
             model: root.expanded ? history : null
-            PC3.ScrollBar.vertical: PC3.ScrollBar { policy: list.contentHeight > list.height ? PC3.ScrollBar.AsNeeded : PC3.ScrollBar.AlwaysOff }
+            readonly property bool scrolls: contentHeight > 260
+            PC3.ScrollBar.vertical: PC3.ScrollBar { id: bar; policy: list.scrolls ? PC3.ScrollBar.AsNeeded : PC3.ScrollBar.AlwaysOff }
             delegate: Rectangle {
                 id: note
                 required property var model
                 required property int index
                 readonly property bool job: model.type === NotificationManager.Notifications.JobType
-                width: ListView.view.width
+                width: list.width - (list.scrolls ? bar.width + 2 : 0)        // next to the scroll bar, not under it
                 height: body.implicitHeight + 20
                 radius: 10
                 color: Qt.alpha(Kirigami.Theme.textColor, noteArea.containsMouse ? 0.09 : 0.055)

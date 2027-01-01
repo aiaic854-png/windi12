@@ -40,8 +40,9 @@ ColumnLayout {
         contentWidth: width
         contentHeight: list.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
-        PC3.ScrollBar.vertical: PC3.ScrollBar { policy: flick.contentHeight > flick.height ? PC3.ScrollBar.AsNeeded : PC3.ScrollBar.AlwaysOff }
-        ColumnLayout { id: list; width: flick.width; spacing: 2 }
+        readonly property bool scrolls: contentHeight > height
+        PC3.ScrollBar.vertical: PC3.ScrollBar { id: bar; policy: flick.scrolls ? PC3.ScrollBar.AsNeeded : PC3.ScrollBar.AlwaysOff }
+        ColumnLayout { id: list; width: flick.width - (flick.scrolls ? bar.width + 2 : 0); spacing: 2 }         // next to the scroll bar, not under it
     }
     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Qt.alpha(Kirigami.Theme.textColor, 0.09) }
     PC3.ToolButton {
