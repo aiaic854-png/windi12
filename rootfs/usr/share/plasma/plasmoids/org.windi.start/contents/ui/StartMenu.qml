@@ -165,11 +165,14 @@ PlasmaCore.Dialog {
                     // the older search can still end between the last letter and the start of the next search
                     function onQueryFinished() { if (search.started) { search.finished = true; if (search.waiting) search.go() } }
                 }
-                // the filters under the search box: Plasma searches again by itself, with other helpers
+                // the filters under the search box: search again, with other helpers. Plasma does nothing when it
+                // gets the same words twice, so it has to see an empty box in between.
                 function narrow() {
                     results.reset(); started = fresh = finished = false; freshen.stop()
                     runnerModel.runners = { all: [], apps: ["krunner_services"], settings: ["krunner_systemsettings"], files: ["baloosearch", "krunner_recentdocuments", "krunner_placesrunner", "locations"] }[results.filter]
+                    if (runnerModel.query.length > 0) { runnerModel.query = ""; repeat.restart() }
                 }
+                Timer { id: repeat; interval: 60; onTriggered: runnerModel.query = search.text.trim() }
                 Timer { id: freshen; interval: 450; onTriggered: search.fresh = true }
                 Timer { running: search.waiting; interval: 100; repeat: true; onTriggered: { search.patience -= 1; search.go() } }
                 Keys.onDownPressed: event => {
