@@ -35,5 +35,6 @@
 | 18 | Older `.AppImage` programs don't start | `libfuse2` was missing | The library is there. Files asks before it starts one; no older AppImage was tried |
 | 19 | `.aiff` and `.pls` opened nothing | Not listed | Media Player is offered |
 | 20 | With several accounts, the sign-in screen needed a mouse | No keys for it | Arrow keys, three accounts |
+| 21 | The installer set up "Spanish (United States)" for people who chose Spain twice | It starts at New York, makes a valid language of that, and keeps it as if the user had chosen it | INSTALLER |
 
 `scripts/check.sh` now also finds typing mistakes in QML files. One was made on the way, and took the clock away.
